@@ -87,24 +87,27 @@ enum SOUND_IDLE_FILE{   // Soundfiles for Speaker 1
 };
 
 enum SOUND_EFFECT_FILE{ // Soundfiles for Speaker 2
-  SOUND1_ORANGE_1      = 1,
-  SOUND1_ORANGE_2      = 2,
-  SOUND1_ORANGE_3      = 3,
-  SOUND1_ORANGE_4      = 4,
-  SOUND1_BLUE_1        = 5,
-  SOUND1_BLUE_2        = 6,
-  SOUND1_BLUE_3        = 7,
-  SOUND1_BLUE_4        = 8,
-  SOUND1_SPEAKER_1     = 9,
-  SOUND1_SPEAKER_2     = 10,
-  SOUND1_HUE           = 11,
-  SOUND1_SATURATION    = 12,
-  SOUND1_BRIGHTNESS    = 13,
-  SOUND1_CONFIRM       = 14,
-  SOUND1_ERROR         = 15,
-  SOUND1_CLICK         = 16,
-  SOUND1_ACTIVATION    = 17,
-  SOUND1_LOW_BATTERY   = 18,
+  SOUND1_ORANGE_1       = 1,
+  SOUND1_ORANGE_2       = 2,
+  SOUND1_ORANGE_3       = 3,
+  SOUND1_ORANGE_4       = 4,
+  SOUND1_BLUE_1         = 5,
+  SOUND1_BLUE_2         = 6,
+  SOUND1_BLUE_3         = 7,
+  SOUND1_BLUE_4         = 8,
+  SOUND1_SPEAKER_1      = 9,
+  SOUND1_SPEAKER_2      = 10,
+  SOUND1_HUE            = 11,
+  SOUND1_SATURATION     = 12,
+  SOUND1_BRIGHTNESS     = 13,
+  SOUND1_CONFIRM        = 14,
+  SOUND1_ERROR          = 15,
+  SOUND1_CLICK          = 16,
+  SOUND1_ACTIVATION     = 17,
+  SOUND1_LOW_BATTERY    = 18,
+  SOUND1_USE_ITEM_START = 19,
+  SOUND1_USE_ITEM_LOOP  = 20,
+  SOUND1_USE_ITEM_STOP  = 21
 };
 
 // Flickering Variables:
@@ -143,7 +146,8 @@ enum SM_STATE
 {
   IDLE,
   SHOOTING1,
-  SHOOTING2
+  SHOOTING2,
+  HOLD_ITEM
 };
 SM_STATE sm_state = IDLE;
 
@@ -184,6 +188,7 @@ bool IRAM_ATTR     stateMachineTick();                // Execute Machine Tick
 void stateIdle();                                     // Idle State
 void stateShooting1();                                // Shooting State for Orange Portal
 void stateShooting2();                                // Shooting State for Blue Portal
+void stateHoldItem();                               // Hold Item State
 
 // Other Functions:
 void Serial_printLogo();
@@ -429,9 +434,6 @@ bool IRAM_ATTR stateMachineTick()
     leds.setColorProfile(rotEnc_position);
   }
 
-  if(flagREpress) debugPrintln("> Rotary Encoder: Press");
-
-
   switch(sm_state)
   {
     case IDLE:
@@ -443,10 +445,12 @@ bool IRAM_ATTR stateMachineTick()
     case SHOOTING2:
       stateShooting2();
       break;
+    case HOLD_ITEM:
+      stateHoldItem();
+      break;
     default:
       break;
   }
-
 
   // Reset Flags:
   flagStateMachineTickIsDue = false;
@@ -474,8 +478,9 @@ bool IRAM_ATTR stateMachineTick()
 
 void stateIdle()
 {
-  // Check for Shot-button press:
-  if(flagOrangePressed)    sm_state = SHOOTING1;
+  // Check for button press:
+  if (flagREpress) sm_state = HOLD_ITEM;
+  else if(flagOrangePressed) sm_state = SHOOTING1;
   else if(flagBluePressed) sm_state = SHOOTING2;
 
   // Update Flickering brightness:
@@ -603,6 +608,52 @@ void stateShooting2()
   ColorHSV clawColor = leds.getClawColor();
   fill_solid(leds.clawArray, LED_COUNT_CLAW, CHSV(clawColor.h, clawColor.s, clawColor.v));
   FastLED.show();
+}
+
+void stateHoldItem()
+{
+  static bool isFirstTick = true;
+  if (isFirstTick)
+  {
+    debugPrintln("> Holding Item");
+    #if ENABLE_SOUND
+      dfPlayer2.play(SOUND_EFFECT_FILE::SOUND1_USE_ITEM_START);
+      // TODO Adjust transition timing
+      delay(550);
+      // loop() alone was just playing the previous track again - this switches the track, then loops it
+      dfPlayer2.play(SOUND_EFFECT_FILE::SOUND1_USE_ITEM_LOOP);
+      delay(200);
+      dfPlayer2.loop(SOUND_EFFECT_FILE::SOUND1_USE_ITEM_LOOP);
+    #endif
+    isFirstTick = false;
+  }
+
+  // TODO: Animate LEDs w/ "pulsing" lime color, copy idle flicker for main array
+  // Update Flickering brightness:
+  #if ENABLE_LED_FLICKERING
+    flicker.step += random(-FLICKER_STRENGTH + 1, FLICKER_STRENGTH);
+    flicker.step = constrain(flicker.step, flicker.min, flicker.max);
+    leds.currentBrightness = flicker.step / 255.0;
+  #endif
+
+  // Update LED brightness:
+  ColorHSV currentColor = leds.getPortalColor();
+  fill_solid(leds.mainArray, LED_COUNT_MAIN, CHSV(currentColor.h, currentColor.s, currentColor.v * leds.currentBrightness));
+  // TODO: Should claws be static color? Off entirely?
+  ColorHSV clawColor = leds.getClawColor();
+  fill_solid(leds.clawArray, LED_COUNT_CLAW, CHSV(clawColor.h, clawColor.s, clawColor.v));
+  FastLED.show();
+  
+  // Release when rotary encoder is pressed again:
+  if(flagREpress)
+  {
+    debugPrintln("> Released Item");
+    #if ENABLE_SOUND
+      dfPlayer2.play(SOUND_EFFECT_FILE::SOUND1_USE_ITEM_STOP);
+    #endif
+    sm_state = IDLE;
+    isFirstTick = true;
+  }
 }
 
 // Function for printing the Portal Gun Logo:
