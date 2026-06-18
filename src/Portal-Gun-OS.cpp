@@ -60,7 +60,7 @@ private:
     CHSV portalColor = {0, 0, 0};
     bool isPrimary = true;
     inline static const ColorProfile colorProfiles[] = {
-        {{COL1_H, COL1_S, COL1_V}, {COL2_H, COL2_S, COL2_V}}, // Orange and Blue
+        {{COL2_H, COL2_S, COL2_V}, {COL1_H, COL1_S, COL1_V}}, // Blue and Orange
         {{COL3_H, COL3_H, COL3_H}, {85, 255, 255}}            // Green and Red
     };
     static const size_t NUM_COLOR_PROFILES = sizeof(colorProfiles) / sizeof(colorProfiles[0]);
@@ -79,34 +79,36 @@ uint8_t volume_spk1 = VOLUME_PLAYER1;
 uint8_t volume_spk2 = VOLUME_PLAYER2;
 #endif
 
-enum SOUND_IDLE_FILE
-{ // Soundfiles for Speaker 1
-    SOUND0_IDLE = 1
+// Soundfiles for Speaker 1
+enum SOUND_IDLE
+{
+    IDLE_HUM = 1
 };
 
-enum SOUND_EFFECT_FILE
-{ // Soundfiles for Speaker 2
-    SOUND1_ORANGE_1 = 1,
-    SOUND1_ORANGE_2 = 2,
-    SOUND1_ORANGE_3 = 3,
-    SOUND1_ORANGE_4 = 4,
-    SOUND1_BLUE_1 = 5,
-    SOUND1_BLUE_2 = 6,
-    SOUND1_BLUE_3 = 7,
-    SOUND1_BLUE_4 = 8,
-    SOUND1_SPEAKER_1 = 9,
-    SOUND1_SPEAKER_2 = 10,
-    SOUND1_HUE = 11,
-    SOUND1_SATURATION = 12,
-    SOUND1_BRIGHTNESS = 13,
-    SOUND1_CONFIRM = 14,
-    SOUND1_ERROR = 15,
-    SOUND1_CLICK = 16,
-    SOUND1_ACTIVATION = 17,
-    SOUND1_LOW_BATTERY = 18,
-    SOUND1_USE_ITEM_START = 19,
-    SOUND1_USE_ITEM_LOOP = 20,
-    SOUND1_USE_ITEM_STOP = 21
+// Sound effects for Speaker 2
+enum SOUND_EFFECT
+{
+    SECONDARY_FIRE_1 = 1,
+    SECONDARY_FIRE_2 = 2,
+    SECONDARY_FIRE_3 = 3,
+    SECONDARY_FIRE_4 = 4,
+    PRIMARY_FIRE_1 = 5,
+    PRIMARY_FIRE_2 = 6,
+    PRIMARY_FIRE_3 = 7,
+    PRIMARY_FIRE_4 = 8,
+    VOLUME_1 = 9,
+    VOLUME_2 = 10,
+    HUE = 11,
+    SATURATION = 12,
+    BRIGHTNESS = 13,
+    CONFIRM = 14,
+    ERROR = 15,
+    CLICK = 16,
+    ACTIVATION = 17,
+    LOW_BATTERY = 18,
+    HOLD_ITEM_START = 19,
+    HOLD_ITEM_LOOP = 20,
+    HOLD_ITEM_STOP = 21
 };
 
 // Flickering Variables:
@@ -144,16 +146,16 @@ RotaryEncoder rotaryEnc(PIN_ROTENC_DT, PIN_ROTENC_CLK, RotaryEncoder::LatchMode:
 enum SM_STATE
 {
     IDLE,
-    SHOOTING1,
-    SHOOTING2,
-    HOLD_ITEM
+    SHOOTING_PRIMARY,
+    SHOOTING_SECONDARY,
+    HOLDING_ITEM
 };
 SM_STATE sm_state = IDLE;
 
 // Variables and Flags:
 volatile bool flagStateMachineTickIsDue = false;
-volatile bool flagOrangePressed = false;
-volatile bool flagBluePressed = false;
+volatile bool flagSecondaryPressed = false;
+volatile bool flagPrimaryPressed = false;
 volatile bool flagREleft = false;
 volatile bool flagREright = false;
 volatile bool flagREpress = false;
@@ -175,8 +177,8 @@ bool setupSMTimer();
 bool setupSound();
 
 // Button press ISR Functions:
-void IRAM_ATTR onOrangeButtonPress();
-void IRAM_ATTR onBlueButtonPress();
+void IRAM_ATTR onPrimaryButtonPress();
+void IRAM_ATTR onSecondaryButtonPress();
 void IRAM_ATTR onRotaryEncoderRotation();
 void IRAM_ATTR onRotaryEncoderPress();
 
@@ -184,9 +186,9 @@ void IRAM_ATTR onRotaryEncoderPress();
 bool IRAM_ATTR flagStateMachineTick(void *timerNo); // Flag indicating readiness for state machine tick
 bool IRAM_ATTR stateMachineTick();                  // Execute Machine Tick
 void stateIdle();                                   // Idle State
-void stateShooting1();                              // Shooting State for Orange Portal
-void stateShooting2();                              // Shooting State for Blue Portal
-void stateHoldItem();                               // Hold Item State
+void stateShootingPrimary();                        // Shooting State for Primary Portal
+void stateShootingSecondary();                      // Shooting State for Secondary Portal
+void stateHoldingItem();                            // Hold Item State
 
 // Other Functions:
 void Serial_printLogo();
@@ -281,8 +283,8 @@ bool setupPins()
     pinMode(PIN_LED_CHARGE_G, OUTPUT);
 
     // Setup Button Interrupts:
-    attachInterrupt(PIN_BUTTON_ORANGE, onOrangeButtonPress, FALLING);
-    attachInterrupt(PIN_BUTTON_BLUE, onBlueButtonPress, FALLING);
+    attachInterrupt(PIN_BUTTON_ORANGE, onSecondaryButtonPress, FALLING);
+    attachInterrupt(PIN_BUTTON_BLUE, onPrimaryButtonPress, FALLING);
 
     // Setup Rotary Encoder:
     attachInterrupt(PIN_ROTENC_CLK, onRotaryEncoderRotation, CHANGE);
@@ -326,14 +328,15 @@ bool setupSound()
     delay(1000);
 
     dfPlayer1.volume(volume_spk1);
+    delay(200);
     dfPlayer2.volume(volume_spk2);
     delay(200);
 
     // Play Idle Sound:
-    dfPlayer1.loop(SOUND_IDLE_FILE::SOUND0_IDLE);
+    dfPlayer1.loop(SOUND_IDLE::IDLE_HUM);
 
     // Play Activation Sound:
-    dfPlayer2.play(SOUND_EFFECT_FILE::SOUND1_ACTIVATION);
+    dfPlayer2.play(SOUND_EFFECT::ACTIVATION);
 
     debugPrint(">   Player 1 Tracks: ");
     debugPrintln(dfPlayer1.readFileCounts());
@@ -371,16 +374,16 @@ void loop()
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////                                        FUNCTION DEFINITIONS                                        //////////
 
-// ISR Function for Orange Button Press:
-void IRAM_ATTR onOrangeButtonPress()
+// ISR Function for Primary Button Press:
+void IRAM_ATTR onPrimaryButtonPress()
 {
-    flagOrangePressed = true;
+    flagPrimaryPressed = true;
 }
 
-// ISR Function for Blue Button Press:
-void IRAM_ATTR onBlueButtonPress()
+// ISR Function for Secondary Button Press:
+void IRAM_ATTR onSecondaryButtonPress()
 {
-    flagBluePressed = true;
+    flagSecondaryPressed = true;
 }
 
 void IRAM_ATTR onRotaryEncoderRotation()
@@ -436,14 +439,14 @@ bool IRAM_ATTR stateMachineTick()
     case IDLE:
         stateIdle();
         break;
-    case SHOOTING1:
-        stateShooting1();
+    case SHOOTING_PRIMARY:
+        stateShootingPrimary();
         break;
-    case SHOOTING2:
-        stateShooting2();
+    case SHOOTING_SECONDARY:
+        stateShootingSecondary();
         break;
-    case HOLD_ITEM:
-        stateHoldItem();
+    case HOLDING_ITEM:
+        stateHoldingItem();
         break;
     default:
         break;
@@ -451,8 +454,8 @@ bool IRAM_ATTR stateMachineTick()
 
     // Reset Flags:
     flagStateMachineTickIsDue = false;
-    flagOrangePressed = false;
-    flagBluePressed = false;
+    flagSecondaryPressed = false;
+    flagPrimaryPressed = false;
     flagREleft = false;
     flagREright = false;
     flagREpress = false;
@@ -477,11 +480,11 @@ void stateIdle()
 {
     // Check for button press:
     if (flagREpress)
-        sm_state = HOLD_ITEM;
-    else if (flagOrangePressed)
-        sm_state = SHOOTING1;
-    else if (flagBluePressed)
-        sm_state = SHOOTING2;
+        sm_state = HOLDING_ITEM;
+    else if (flagSecondaryPressed)
+        sm_state = SHOOTING_PRIMARY;
+    else if (flagPrimaryPressed)
+        sm_state = SHOOTING_SECONDARY;
 
 // Update Flickering brightness:
 #if ENABLE_LED_FLICKERING
@@ -498,18 +501,18 @@ void stateIdle()
     FastLED.show();
 }
 
-// Gets executed when the Orange Button is pressed. Switches Color, plays sound and returns to idle state:
-void stateShooting1()
+// Gets executed when the Primary Button is pressed. Switches Color, plays sound and returns to idle state:
+void stateShootingPrimary()
 {
     static uint16_t flashTick = 0;
 
     if (flashTick == 0)
     {
-        debugPrintln("> Shot Portal: Orange");
+        debugPrintln("> Shot Portal: Primary");
 
 // Play random shooting sound:
 #if ENABLE_SOUND
-        long soundToPlay = random(SOUND1_ORANGE_1, SOUND1_ORANGE_4 + 1);
+        long soundToPlay = random(PRIMARY_FIRE_1, PRIMARY_FIRE_4 + 1);
         debugPrint(">   Playing Sound: ");
         debugPrintln(soundToPlay);
         dfPlayer2.play(soundToPlay);
@@ -551,7 +554,7 @@ void stateShooting1()
     FastLED.show();
 }
 
-void stateShooting2()
+void stateShootingSecondary()
 {
     // Perform Flashing:
     static uint16_t flashTick = 0;
@@ -561,7 +564,7 @@ void stateShooting2()
 
 // Play random shooting sound:
 #if ENABLE_SOUND
-        long soundToPlay = random(SOUND1_BLUE_1, SOUND1_BLUE_4 + 1);
+        long soundToPlay = random(SECONDARY_FIRE_1, SECONDARY_FIRE_4 + 1);
         debugPrint(">   Playing Sound: ");
         debugPrintln(soundToPlay);
         dfPlayer2.play(soundToPlay);
@@ -602,20 +605,20 @@ void stateShooting2()
     FastLED.show();
 }
 
-void stateHoldItem()
+void stateHoldingItem()
 {
     static bool isFirstTick = true;
     if (isFirstTick)
     {
         debugPrintln("> Holding Item");
 #if ENABLE_SOUND
-        dfPlayer2.play(SOUND_EFFECT_FILE::SOUND1_USE_ITEM_START);
-        // TODO Adjust transition timing
+        dfPlayer2.play(SOUND_EFFECT::HOLD_ITEM_START);
+        // TODO: Adjust transition timing
         delay(550);
         // loop() alone was just playing the previous track again - this switches the track, then loops it
-        dfPlayer2.play(SOUND_EFFECT_FILE::SOUND1_USE_ITEM_LOOP);
+        dfPlayer2.play(SOUND_EFFECT::HOLD_ITEM_LOOP);
         delay(200);
-        dfPlayer2.loop(SOUND_EFFECT_FILE::SOUND1_USE_ITEM_LOOP);
+        dfPlayer2.loop(SOUND_EFFECT::HOLD_ITEM_LOOP);
 #endif
         isFirstTick = false;
     }
@@ -640,7 +643,7 @@ void stateHoldItem()
     {
         debugPrintln("> Released Item");
 #if ENABLE_SOUND
-        dfPlayer2.play(SOUND_EFFECT_FILE::SOUND1_USE_ITEM_STOP);
+        dfPlayer2.play(SOUND_EFFECT::HOLD_ITEM_STOP);
 #endif
         sm_state = IDLE;
         isFirstTick = true;
