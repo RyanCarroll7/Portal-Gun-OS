@@ -506,17 +506,14 @@ void stateShooting1()
   if(flashTick == 0) 
   {
     debugPrintln("> Shot Portal: Orange");
-
+    
     // Play random shooting sound:
     #if ENABLE_SOUND
-      dfPlayer2.play(random(SOUND1_ORANGE_1, SOUND1_ORANGE_4));
-      delay(200);
-
-      // Ensure proper volume:
-      dfPlayer1.volume(volume_spk1);
-      dfPlayer2.volume(volume_spk2);
+      long soundToPlay = random(SOUND1_ORANGE_1, SOUND1_ORANGE_4 + 1);
+      debugPrint(">   Playing Sound: ");
+      debugPrintln(soundToPlay);
+      dfPlayer2.play(soundToPlay);
     #endif
-    flashTick++;
   }
 
   if(flashTick < FLASH_TICK_DROP)
@@ -565,14 +562,11 @@ void stateShooting2()
 
     // Play random shooting sound:
     #if ENABLE_SOUND
-      dfPlayer2.play(random(SOUND1_BLUE_1, SOUND1_BLUE_4));
-      delay(200);
-
-      // Ensure proper volume:
-      dfPlayer1.volume(volume_spk1);
-      dfPlayer2.volume(volume_spk2);
+      long soundToPlay = random(SOUND1_BLUE_1, SOUND1_BLUE_4 + 1);
+      debugPrint(">   Playing Sound: ");
+      debugPrintln(soundToPlay);
+      dfPlayer2.play(soundToPlay);
     #endif
-    flashTick++;
   }
 
   if(flashTick < FLASH_TICK_DROP)
