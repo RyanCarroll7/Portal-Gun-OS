@@ -15,22 +15,11 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////                                           INITIALIZATION                                           //////////
 
-// Class for a LED Color:
-// TODO: Replace w/ RGB? (investigate ease of dimming effects)
-// TODO: Compare size to sizeof(CHSV)
-struct ColorHSV
-{
-    uint8_t h = 0;
-    uint8_t s = 0;
-    uint8_t v = 0;
-    ColorHSV(uint8_t h, uint8_t s, uint8_t v) : h(h), s(s), v(v) {};
-};
-
 // Struct for a color profile:
 struct ColorProfile
 {
-    ColorHSV primaryColor;
-    ColorHSV secondaryColor;
+    CHSV primaryColor;
+    CHSV secondaryColor;
 };
 
 // Class containing all LED data:
@@ -38,10 +27,10 @@ class LEDData
 {
 public:
     // Returns the current portal color based on the active color profile and portal slot, or black if no portal has been shot yet.
-    ColorHSV getPortalColor() { return portalColor; }
+    CHSV getPortalColor() { return portalColor; }
 
     // Returns the current claw color. Currently always white.
-    ColorHSV getClawColor() { return {255, 255, 255}; }
+    CHSV getClawColor() { return {255, 255, 255}; }
 
     // Set the current color profile and update the active color accordingly. Index is modulo-bounded to the number of available profiles.
     // If the current portal color is black (first portal hasn't been shot), the new color profile will be set but the active color won't
@@ -68,7 +57,7 @@ public:
 
 private:
     int colorProfileIndex = 0;
-    ColorHSV portalColor = {0, 0, 0};
+    CHSV portalColor = {0, 0, 0};
     bool isPrimary = true;
     inline static const ColorProfile colorProfiles[] = {
         {{COL1_H, COL1_S, COL1_V}, {COL2_H, COL2_S, COL2_V}}, // Orange and Blue
@@ -264,8 +253,7 @@ bool setupLEDs()
     FastLED.addLeds<WS2812B, PIN_LED_CLAW, GRB>(leds.clawArray, LED_COUNT_CLAW);
 
     // Set all LEDs to the initial color:
-    ColorHSV clawColor = leds.getClawColor();
-    fill_solid(leds.clawArray, LED_COUNT_CLAW, CHSV(clawColor.h, clawColor.s, clawColor.v));
+    fill_solid(leds.clawArray, LED_COUNT_CLAW, leds.getClawColor());
     FastLED.show();
     delay(10);
 
@@ -503,10 +491,10 @@ void stateIdle()
 #endif
 
     // Update LED brightness:
-    ColorHSV currentColor = leds.getPortalColor();
+    CHSV currentColor = leds.getPortalColor();
     fill_solid(leds.mainArray, LED_COUNT_MAIN, CHSV(currentColor.h, currentColor.s, currentColor.v * leds.currentBrightness));
     // TODO: Should claws be static color? Off entirely?
-    fill_solid(leds.clawArray, LED_COUNT_CLAW, CHSV(currentColor.h, currentColor.s, currentColor.v));
+    fill_solid(leds.clawArray, LED_COUNT_CLAW, leds.getClawColor());
     FastLED.show();
 }
 
@@ -556,11 +544,10 @@ void stateShooting1()
 
     // Update LED Color:
     leds.setPortalSlot(true);
-    ColorHSV currentColor = leds.getPortalColor();
+    CHSV currentColor = leds.getPortalColor();
     fill_solid(leds.mainArray, LED_COUNT_MAIN, CHSV(currentColor.h, currentColor.s, currentColor.v * leds.currentBrightness));
     // TODO: Should claws be static color? Off entirely?
-    ColorHSV clawColor = leds.getClawColor();
-    fill_solid(leds.clawArray, LED_COUNT_CLAW, CHSV(clawColor.h, clawColor.s, clawColor.v));
+    fill_solid(leds.clawArray, LED_COUNT_CLAW, leds.getClawColor());
     FastLED.show();
 }
 
@@ -609,10 +596,9 @@ void stateShooting2()
 
     // Update LED Color:
     leds.setPortalSlot(false);
-    ColorHSV currentColor = leds.getPortalColor();
+    CHSV currentColor = leds.getPortalColor();
     fill_solid(leds.mainArray, LED_COUNT_MAIN, CHSV(currentColor.h, currentColor.s, currentColor.v * leds.currentBrightness));
-    ColorHSV clawColor = leds.getClawColor();
-    fill_solid(leds.clawArray, LED_COUNT_CLAW, CHSV(clawColor.h, clawColor.s, clawColor.v));
+    fill_solid(leds.clawArray, LED_COUNT_CLAW, leds.getClawColor());
     FastLED.show();
 }
 
@@ -643,11 +629,10 @@ void stateHoldItem()
 #endif
 
     // Update LED brightness:
-    ColorHSV currentColor = leds.getPortalColor();
+    CHSV currentColor = leds.getPortalColor();
     fill_solid(leds.mainArray, LED_COUNT_MAIN, CHSV(currentColor.h, currentColor.s, currentColor.v * leds.currentBrightness));
     // TODO: Should claws be static color? Off entirely?
-    ColorHSV clawColor = leds.getClawColor();
-    fill_solid(leds.clawArray, LED_COUNT_CLAW, CHSV(clawColor.h, clawColor.s, clawColor.v));
+    fill_solid(leds.clawArray, LED_COUNT_CLAW, leds.getClawColor());
     FastLED.show();
 
     // Release when rotary encoder is pressed again:
