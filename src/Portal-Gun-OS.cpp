@@ -101,8 +101,8 @@ struct batteryData
 batteryData battery1;
 batteryData battery2;
 
-// Rotary Encoder (Will be created in setupPins()):
-RotaryEncoder *rotaryEnc = nullptr;
+// Rotary Encoder:
+RotaryEncoder rotaryEnc(PIN_ROTENC_DT, PIN_ROTENC_CLK, RotaryEncoder::LatchMode::FOUR3);
 
 // State machine states:
 enum SM_STATE
@@ -250,7 +250,6 @@ bool setupPins()
   attachInterrupt(PIN_BUTTON_BLUE,   onBlueButtonPress,   FALLING);
   
   // Setup Rotary Encoder:
-  rotaryEnc = new RotaryEncoder(PIN_ROTENC_DT, PIN_ROTENC_CLK, RotaryEncoder::LatchMode::FOUR0);
   attachInterrupt(PIN_ROTENC_CLK,    onRotaryEncoderRotation, CHANGE);
   attachInterrupt(PIN_ROTENC_DT,     onRotaryEncoderRotation, CHANGE);
   attachInterrupt(PIN_ROTENC_SW,     onRotaryEncoderPress,    FALLING);
@@ -380,7 +379,7 @@ void IRAM_ATTR onBlueButtonPress()
 
 void IRAM_ATTR onRotaryEncoderRotation()
 {
-  rotaryEnc->tick();
+  rotaryEnc.tick();
 }
 
 void IRAM_ATTR onRotaryEncoderPress()
@@ -406,9 +405,9 @@ bool IRAM_ATTR flagStateMachineTick(void* timerNo)
 bool IRAM_ATTR stateMachineTick()
 {
   // Get rotary Encoder Position:
-  rotaryEnc->tick();
+  rotaryEnc.tick();
   static long rotEnc_lastPosition = 0;
-  long rotEnc_position = rotaryEnc->getPosition();
+  long rotEnc_position = rotaryEnc.getPosition();
   if(rotEnc_position != rotEnc_lastPosition)
   {
     if(rotEnc_position > rotEnc_lastPosition) flagREright = true;
