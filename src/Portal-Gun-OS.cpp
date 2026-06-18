@@ -7,7 +7,7 @@
 #include <FastLED.h>
 #include <ESP32TimerInterrupt.h>
 #include <SoftwareSerial.h>
-#include <DFPlayerMini_Fast.h>
+#include <DFRobotDFPlayerMini.h>
 #include <RotaryEncoder.h>
 #include <driver/adc.h>
 #include "configuration.h"
@@ -74,10 +74,10 @@ LEDData leds; // Global LED Data
 
 // Struct containing all Sound data:
 #if ENABLE_SOUND
-  EspSoftwareSerial::UART SoftSerial1(PIN_SPEAKER1_RX, PIN_SPEAKER1_TX);
-  EspSoftwareSerial::UART SoftSerial2(PIN_SPEAKER2_RX, PIN_SPEAKER2_TX);
-  DFPlayerMini_Fast dfPlayer1; // Idle-Humm     (5W) 
-  DFPlayerMini_Fast dfPlayer2; // Sound-Effects (3W)
+  SoftwareSerial softSerial1(PIN_SPEAKER1_RX, PIN_SPEAKER1_TX);
+  SoftwareSerial softSerial2(PIN_SPEAKER2_RX, PIN_SPEAKER2_TX);
+  DFRobotDFPlayerMini dfPlayer1; // Idle-Hum      (5W) 
+  DFRobotDFPlayerMini dfPlayer2; // Sound-Effects (3W)
   uint8_t volume_spk1 = VOLUME_PLAYER1;
   uint8_t volume_spk2 = VOLUME_PLAYER2;
 #endif
@@ -315,56 +315,29 @@ bool setupSound()
   // Setup Sound:
   debugPrintln("> Setup Sound... ");
 
-  SoftSerial1.begin(9600);
-  SoftSerial2.begin(9600);
-  dfPlayer1.begin(SoftSerial1);
-  dfPlayer2.begin(SoftSerial2);
+  softSerial1.begin(9600);
+  softSerial2.begin(9600);
+  dfPlayer1.begin(softSerial1);
+  dfPlayer2.begin(softSerial2);
 
   delay(1000);
 
-  dfPlayer1.stop();
-  dfPlayer2.stop();
-
-  dfPlayer1.reset();
-  dfPlayer2.reset();
-
-  // Attempt to play Idle Sound:
-  uint8_t player1_attempts = 0;
-  while(dfPlayer1.currentFlashTrack() != SOUND_IDLE_FILE::SOUND0_IDLE && dfPlayer1.currentMode() != 2)
-  {
-    dfPlayer1.loop(SOUND_IDLE_FILE::SOUND0_IDLE);
-    delay(150);
-    player1_attempts++;
-    if(player1_attempts > 10)
-    {
-      debugPrintln(">   Error: Player 1 not responding.");
-      break;
-    }
-  }
-
-  // Attempt to play Activation Sound:
-  uint8_t player2_attempts = 0;
-  while(dfPlayer2.currentFlashTrack() != SOUND_EFFECT_FILE::SOUND1_ACTIVATION && dfPlayer2.currentMode() != 2)
-  {
-    dfPlayer2.play(SOUND_EFFECT_FILE::SOUND1_ACTIVATION);
-    delay(150);
-    player2_attempts++;
-    if(player2_attempts > 10)
-    {
-      debugPrintln(">   Error: Player 2 not responding.");
-      break;
-    }
-  }
 
   dfPlayer1.volume(volume_spk1);
-  delay(200); 
   dfPlayer2.volume(volume_spk2);
   delay(200);
 
+  // Play Idle Sound:
+  dfPlayer1.loop(SOUND_IDLE_FILE::SOUND0_IDLE);
+
+  // Play Activation Sound:
+  dfPlayer2.play(SOUND_EFFECT_FILE::SOUND1_ACTIVATION);
+
+
   debugPrint(">   Player 1 Tracks: ");
-  debugPrintln(dfPlayer1.numSdTracks());
+  debugPrintln(dfPlayer1.readFileCounts());
   debugPrint(">   Player 2 Tracks: ");
-  debugPrintln(dfPlayer2.numSdTracks());
+  debugPrintln(dfPlayer2.readFileCounts());
 
   debugPrintln("> Done.");
 
