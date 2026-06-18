@@ -9,7 +9,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////                                           General Settings                                         //////////
 
-#define VOLUME_PLAYER1  20   // Volume for DFPlayer1 (Idle-Humm)
+#define VOLUME_PLAYER1  20  // Volume for DFPlayer1 (Idle-Hum)
 #define VOLUME_PLAYER2  20  // Volume for DFPlayer2 (Sound Effects)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -53,17 +53,17 @@
 #define PIN_LED_CHARGE_G 21   // Pin to green RGB LED (Charge Indicator)
 
 // Pins connected to Buttons:
-#define PIN_BUTTON_ORANGE 33   // range button
+#define PIN_BUTTON_ORANGE 33   // Orange button
 #define PIN_BUTTON_BLUE   25   // Blue button
 #define PIN_ROTENC_CLK    17   // Rotary Encoder Clock
 #define PIN_ROTENC_DT     18   // Rotary Encoder Data
 #define PIN_ROTENC_SW     19   // Rotary Encoder Switch
 
 // Pins connected to Sound cards (DFPlayer Mini):
-#define PIN_SPEAKER1_RX 14 // RX Pin for DFplayer1 (Idle-Humm)
-#define PIN_SPEAKER1_TX 16 // TX Pin for DFplayer1 (Idle-Humm)
-#define PIN_SPEAKER2_RX 26 // RX Pin for DFplayer2 (Sound Effects)
-#define PIN_SPEAKER2_TX 27 // TX Pin for DFplayer2 (Sound Effects)
+#define PIN_SPEAKER1_RX 14   // RX Pin for DFplayer1 (Idle-Hum)
+#define PIN_SPEAKER1_TX 16   // TX Pin for DFplayer1 (Idle-Hum)
+#define PIN_SPEAKER2_RX 26   // RX Pin for DFplayer2 (Sound Effects)
+#define PIN_SPEAKER2_TX 27   // TX Pin for DFplayer2 (Sound Effects)
 
 // Pins connected to Batteries:
 #define PIN_ANALOG_BAT1 36   // Analog Pin reading the battery voltage (1)

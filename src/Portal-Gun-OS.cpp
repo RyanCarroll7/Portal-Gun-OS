@@ -160,7 +160,7 @@ volatile bool flagREright = false;
 volatile bool flagREpress = false;
 
 // Timer for State Machine Tick:
-ESP32Timer ITimer(0);
+ESP32Timer timer(0);
 
 //////////                                           INITIALIZATION                                           //////////
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -183,17 +183,16 @@ void IRAM_ATTR onRotaryEncoderRotation();
 void IRAM_ATTR onRotaryEncoderPress();
 
 // State Machine Functions:
-bool IRAM_ATTR flagStateMachineTick(void* timerNo);   // Flag indicating readyness for state machine tick
-bool IRAM_ATTR     stateMachineTick();                // Execute Machine Tick
-void stateIdle();                                     // Idle State
-void stateShooting1();                                // Shooting State for Orange Portal
-void stateShooting2();                                // Shooting State for Blue Portal
+bool IRAM_ATTR flagStateMachineTick(void* timerNo); // Flag indicating readiness for state machine tick
+bool IRAM_ATTR stateMachineTick();                  // Execute Machine Tick
+void stateIdle();                                   // Idle State
+void stateShooting1();                              // Shooting State for Orange Portal
+void stateShooting2();                              // Shooting State for Blue Portal
 void stateHoldItem();                               // Hold Item State
 
 // Other Functions:
 void Serial_printLogo();
 void readAndIndicateBattery();
-float mapfloat(float x, float in_min, float in_max, float out_min, float out_max);
 
 //////////                                         FUNCTION PROTOTYPES                                        //////////
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -300,7 +299,7 @@ bool setupPins()
 bool setupSMTimer()
 {
   // Setup Timer for State Machine:
-  if(ITimer.attachInterruptInterval(SM_TICK_RATE, flagStateMachineTick)){
+  if(timer.attachInterruptInterval(SM_TICK_RATE, flagStateMachineTick)){
     debugPrint("> Setup State Machine Timer @ ");
     debugPrint(SM_TICK_RATE);
     debugPrint("us (");
@@ -682,6 +681,7 @@ void Serial_printLogo()
   Serial.println(logo);
 }
 
+// TODO: Either reduce to one battery, or allow for any number of batteries
 void readAndIndicateBattery()
 {
   static uint16_t loopsSkipped = 0;
@@ -762,11 +762,6 @@ void readAndIndicateBattery()
     
 
   }
-}
-
-float mapfloat(float x, float in_min, float in_max, float out_min, float out_max)
-{
-  return (x - in_min) * (out_max - out_min) / (in_max - in_min) + out_min;
 }
 
 //////////                                        FUNCTION DEFINITIONS                                        //////////
