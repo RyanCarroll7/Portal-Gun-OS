@@ -267,8 +267,8 @@ bool setupPins()
 {
     debugPrint("> Setup Pins... ");
     // Input Buttons:
-    pinMode(PIN_BUTTON_ORANGE, INPUT_PULLUP);
-    pinMode(PIN_BUTTON_BLUE, INPUT_PULLUP);
+    pinMode(PIN_BUTTON_PRIMARY, INPUT_PULLUP);
+    pinMode(PIN_BUTTON_SECONDARY, INPUT_PULLUP);
     pinMode(PIN_ROTENC_CLK, INPUT_PULLUP);
     pinMode(PIN_ROTENC_DT, INPUT_PULLUP);
     pinMode(PIN_ROTENC_SW, INPUT_PULLUP);
@@ -283,8 +283,8 @@ bool setupPins()
     pinMode(PIN_LED_CHARGE_G, OUTPUT);
 
     // Setup Button Interrupts:
-    attachInterrupt(PIN_BUTTON_ORANGE, onSecondaryButtonPress, FALLING);
-    attachInterrupt(PIN_BUTTON_BLUE, onPrimaryButtonPress, FALLING);
+    attachInterrupt(PIN_BUTTON_PRIMARY, onPrimaryButtonPress, FALLING);
+    attachInterrupt(PIN_BUTTON_SECONDARY, onSecondaryButtonPress, FALLING);
 
     // Setup Rotary Encoder:
     attachInterrupt(PIN_ROTENC_CLK, onRotaryEncoderRotation, CHANGE);
@@ -386,11 +386,13 @@ void IRAM_ATTR onSecondaryButtonPress()
     flagSecondaryPressed = true;
 }
 
+// ISR Function for Rotary Encoder Rotation:
 void IRAM_ATTR onRotaryEncoderRotation()
 {
     rotaryEnc.tick();
 }
 
+// ISR Function for Rotary Encoder Press:
 void IRAM_ATTR onRotaryEncoderPress()
 {
     // Debounce:
@@ -501,7 +503,6 @@ void stateIdle()
     FastLED.show();
 }
 
-// Gets executed when the Primary Button is pressed. Switches Color, plays sound and returns to idle state:
 void stateShootingPrimary()
 {
     static uint16_t flashTick = 0;
@@ -560,7 +561,7 @@ void stateShootingSecondary()
     static uint16_t flashTick = 0;
     if (flashTick == 0)
     {
-        debugPrintln("> Shot Portal: Blue");
+        debugPrintln("> Shot Portal: Secondary");
 
 // Play random shooting sound:
 #if ENABLE_SOUND

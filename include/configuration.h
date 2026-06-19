@@ -53,11 +53,11 @@
 #define PIN_LED_CHARGE_G 21   // Pin to green RGB LED (Charge Indicator)
 
 // Pins connected to Buttons:
-#define PIN_BUTTON_ORANGE 33   // Orange button
-#define PIN_BUTTON_BLUE   25   // Blue button
-#define PIN_ROTENC_CLK    17   // Rotary Encoder Clock
-#define PIN_ROTENC_DT     18   // Rotary Encoder Data
-#define PIN_ROTENC_SW     19   // Rotary Encoder Switch
+#define PIN_BUTTON_PRIMARY      33   // Primary button
+#define PIN_BUTTON_SECONDARY    25   // Secondary button
+#define PIN_ROTENC_CLK          17   // Rotary Encoder Clock
+#define PIN_ROTENC_DT           18   // Rotary Encoder Data
+#define PIN_ROTENC_SW           19   // Rotary Encoder Switch
 
 // Pins connected to Sound cards (DFPlayer Mini):
 #define PIN_SPEAKER1_RX 14   // RX Pin for DFplayer1 (Idle-Hum)
