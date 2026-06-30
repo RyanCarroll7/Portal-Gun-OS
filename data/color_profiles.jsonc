@@ -1,0 +1,17 @@
+[
+    // Blue and Orange (Chell)
+    {
+        "primary": [0, 149, 255],
+        "secondary": [255, 55, 0]
+    },
+    // Light Blue and Indigo (Atlas)
+    {
+        "primary": [104, 205, 250],
+        "secondary": [80, 0, 249]
+    },
+    // Yellow and Red (P-Body)
+    {
+        "primary": [254, 238, 103],
+        "secondary": [200, 0, 0]
+    }
+]

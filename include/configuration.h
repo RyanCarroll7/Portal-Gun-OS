@@ -15,26 +15,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////                                            LED Settings                                            //////////
 
-// Color 0 [0, 255]: Initial Color, no Portals yet. Doubles as Low-Battery-Color for Top Indicator:
-#define COL0_H  0
-#define COL0_S  255
-#define COL0_V  50
-
-// Color 1 [0, 255]: Orange
-#define COL1_H  13
-#define COL1_S  255
-#define COL1_V  255
-
-// Color 2 [0, 255]: Blue
-#define COL2_H  145
-#define COL2_S  255
-#define COL2_V  255
-
-// Color 3 [0, 255]: Indication Color for settings
-#define COL3_H  0
-#define COL3_S  0
-#define COL3_V  255
-
 // Shooting Flash duration:
 #define FLASH_DURATION 300  // [ms]
 #define FLASH_DROP     MIN_BRIGHTNESS / 2   // [0, 255] Brightness drop after full brightness

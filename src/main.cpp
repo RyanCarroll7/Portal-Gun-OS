@@ -1,8 +1,15 @@
 /*
   Portal Gun V2 © 2025 by EVARATE is licensed under CC BY-NC 4.0
+  https://creativecommons.org/licenses/by-nc/4.0/
+
+  Modifications © 2026 Ryan Carroll.
+  This is a modified fork of the original work; changes have been made.
+  Licensed under CC BY-NC 4.0 (same terms as the original).
 */
 
 // Includes:
+#define ARDUINOJSON_ENABLE_COMMENTS 1
+
 #include <Arduino.h>
 #include <FastLED.h>
 #include <ESP32TimerInterrupt.h>
@@ -10,66 +17,72 @@
 #include <DFRobotDFPlayerMini.h>
 #include <RotaryEncoder.h>
 #include <driver/adc.h>
+#include <ArduinoJson.h>
+#include <LittleFS.h>
+#include <vector>
 #include "configuration.h"
+#include "portal_gun.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////                                           INITIALIZATION                                           //////////
 
-// Struct for a color profile:
-struct ColorProfile
+// Load color profiles from onboard storage. If no valid profiles are found, use a default Blue/Orange profile
+std::vector<PortalGun::ColorProfile> loadColorProfiles()
 {
-    CHSV primaryColor;
-    CHSV secondaryColor;
-};
-
-// Class containing all LED data:
-class LEDData
-{
-public:
-    // Returns the current portal color based on the active color profile and portal slot, or black if no portal has been shot yet.
-    CHSV getPortalColor() { return portalColor; }
-
-    // Returns the current claw color. Currently always white.
-    CHSV getClawColor() { return {255, 255, 255}; }
-
-    // Set the current color profile and update the active color accordingly. Index is modulo-bounded to the number of available profiles.
-    // If the current portal color is black (first portal hasn't been shot), the new color profile will be set but the active color won't
-    // be updated until a portal is shot.
-    void setColorProfile(int index)
+    std::vector<PortalGun::ColorProfile> profiles;
+    LittleFS.begin();
+    File file = LittleFS.open("/color_profiles.jsonc", "r");
+    LittleFS.end();
+    if (file)
     {
-        colorProfileIndex = (index % NUM_COLOR_PROFILES + NUM_COLOR_PROFILES) % NUM_COLOR_PROFILES;
-        // If the current color is black (first portal hasn't been shot), don't set the new color
-        if (!(portalColor.h == 0 && portalColor.s == 0 && portalColor.v == 0))
-            updateColor();
+        JsonDocument doc;
+        DeserializationError error = deserializeJson(doc, file);
+        file.close();
+        if (!error)
+        {
+            JsonArray arr = doc.as<JsonArray>();
+            profiles.reserve(arr.size());
+            for (JsonObject profile : arr)
+            {
+                PortalGun::ColorProfile colorProfile;
+                JsonArray primary = profile["primary"];
+                JsonArray secondary = profile["secondary"];
+                colorProfile.primaryColor = CRGB(primary[0], primary[1], primary[2]);
+                colorProfile.secondaryColor = CRGB(secondary[0], secondary[1], secondary[2]);
+                profiles.push_back(colorProfile);
+            }
+            debugPrint("> Loaded ");
+            debugPrint(profiles.size());
+            debugPrintln(" color profiles.");
+        }
+        else
+        {
+            debugPrintln("> Failed to parse color_profiles.jsonc");
+        }
+    }
+    else
+    {
+        debugPrintln("> Failed to open 'color_profiles.jsonc'");
     }
 
-    // Set the current portal slot (primary or secondary) and update the active color accordingly
-    void setPortalSlot(bool primary)
+    if (profiles.empty())
     {
-        isPrimary = primary;
-        updateColor();
+        // When no profiles exist, use Blue and Orange (default)
+        debugPrintln(">   No valid color profiles found, using default.");
+        PortalGun::ColorProfile defaultProfile = {CRGB(0, 149, 255), CRGB(255, 55, 0)};
+        profiles.push_back(defaultProfile);
     }
+    return profiles;
+}
 
-    float currentBrightness = 0.0;
+// PortalGun instance drives logical state
+PortalGun portalGun(loadColorProfiles());
 
-    CRGB mainArray[LED_COUNT_MAIN];
-    CRGB clawArray[LED_COUNT_CLAW];
+// LED buffers:
+CRGB mainLedArray[LED_COUNT_MAIN];
+CRGB clawLedArray[LED_COUNT_CLAW];
 
-private:
-    int colorProfileIndex = 0;
-    CHSV portalColor = {0, 0, 0};
-    bool isPrimary = true;
-    inline static const ColorProfile colorProfiles[] = {
-        {{COL2_H, COL2_S, COL2_V}, {COL1_H, COL1_S, COL1_V}}, // Blue and Orange
-        {{COL3_H, COL3_H, COL3_H}, {85, 255, 255}}            // Green and Red
-    };
-    static const size_t NUM_COLOR_PROFILES = sizeof(colorProfiles) / sizeof(colorProfiles[0]);
-
-    void updateColor() { portalColor = isPrimary ? colorProfiles[colorProfileIndex].primaryColor : colorProfiles[colorProfileIndex].secondaryColor; }
-};
-LEDData leds; // Global LED Data
-
-// Struct containing all Sound data:
+// Sound devices and data:
 #if ENABLE_SOUND
 SoftwareSerial softSerial1(PIN_SPEAKER1_RX, PIN_SPEAKER1_TX);
 SoftwareSerial softSerial2(PIN_SPEAKER2_RX, PIN_SPEAKER2_TX);
@@ -111,23 +124,8 @@ enum SOUND_EFFECT
     HOLD_ITEM_STOP = 21
 };
 
-// Flickering Variables:
-#if ENABLE_LED_FLICKERING
-struct flickerData
-{
-    uint8_t step = (MAX_BRIGHTNESS + MIN_BRIGHTNESS) / 2;
-    uint8_t max = MAX_BRIGHTNESS;
-    uint8_t min = MIN_BRIGHTNESS;
-};
-flickerData flicker;
-#endif
-
-#define NUM_FLASH_TICKS (FLASH_DURATION / (SM_TICK_RATE / 1000))                                         // Number of ticks for the entire flash duration
-#define FLASH_TICK_DROP NUM_FLASH_TICKS / 2                                                              // Number of ticks for full brightness. Brightens, then drops to 0 and rebuilds to MIN_BRIGHTNESS
-#define FLASH_REBUILD_SLOPE float(((MIN_BRIGHTNESS - FLASH_DROP) / (NUM_FLASH_TICKS - FLASH_TICK_DROP))) // Slope for rebuilding brightness
-
 // Battery Data:
-struct batteryData
+struct BatteryData
 {
     uint16_t allReadings[20];
     uint8_t readingIndex = 0;
@@ -136,29 +134,17 @@ struct batteryData
     uint16_t averageReading = 0;
     float percentage = 0.0;
 };
-batteryData battery1;
-batteryData battery2;
+BatteryData battery1;
+BatteryData battery2;
 
 // Rotary Encoder:
 RotaryEncoder rotaryEnc(PIN_ROTENC_DT, PIN_ROTENC_CLK, RotaryEncoder::LatchMode::FOUR3);
 
-// State machine states:
-enum SM_STATE
-{
-    IDLE,
-    SHOOTING_PRIMARY,
-    SHOOTING_SECONDARY,
-    HOLDING_ITEM
-};
-SM_STATE sm_state = IDLE;
-
 // Variables and Flags:
 volatile bool flagStateMachineTickIsDue = false;
-volatile bool flagSecondaryPressed = false;
 volatile bool flagPrimaryPressed = false;
-volatile bool flagREleft = false;
-volatile bool flagREright = false;
-volatile bool flagREpress = false;
+volatile bool flagSecondaryPressed = false;
+volatile bool flagRotEncPressed = false;
 
 // Timer for State Machine Tick:
 ESP32Timer timer(0);
@@ -185,10 +171,6 @@ void IRAM_ATTR onRotaryEncoderPress();
 // State Machine Functions:
 bool IRAM_ATTR flagStateMachineTick(void *timerNo); // Flag indicating readiness for state machine tick
 bool IRAM_ATTR stateMachineTick();                  // Execute Machine Tick
-void stateIdle();                                   // Idle State
-void stateShootingPrimary();                        // Shooting State for Primary Portal
-void stateShootingSecondary();                      // Shooting State for Secondary Portal
-void stateHoldingItem();                            // Hold Item State
 
 // Other Functions:
 void Serial_printLogo();
@@ -251,13 +233,12 @@ bool setupLEDs()
 {
     // Setup Main and Claw LEDs:
     debugPrint("> Setup LEDs... ");
-    FastLED.addLeds<WS2812B, PIN_LED_MAIN, GRB>(leds.mainArray, LED_COUNT_MAIN);
-    FastLED.addLeds<WS2812B, PIN_LED_CLAW, GRB>(leds.clawArray, LED_COUNT_CLAW);
+    FastLED.addLeds<WS2812B, PIN_LED_MAIN, GRB>(mainLedArray, LED_COUNT_MAIN);
+    FastLED.addLeds<WS2812B, PIN_LED_CLAW, GRB>(clawLedArray, LED_COUNT_CLAW);
 
     // Set all LEDs to the initial color:
-    fill_solid(leds.clawArray, LED_COUNT_CLAW, leds.getClawColor());
+    fill_solid(clawLedArray, LED_COUNT_CLAW, portalGun.getClawColor());
     FastLED.show();
-    delay(10);
 
     debugPrintln("Done.");
     return true;
@@ -395,16 +376,14 @@ void IRAM_ATTR onRotaryEncoderRotation()
 // ISR Function for Rotary Encoder Press:
 void IRAM_ATTR onRotaryEncoderPress()
 {
-    // Debounce:
     static unsigned long lastPressTime = 0;
     unsigned long currentTime = millis();
-    if (currentTime - lastPressTime < 300)
+    // Debounce (reject presses under 300ms apart):
+    if (currentTime - lastPressTime >= 300)
     {
-        return;
+        lastPressTime = currentTime;
+        flagRotEncPressed = true;
     }
-    lastPressTime = currentTime;
-
-    flagREpress = true;
 }
 
 // State Machine Functions:
@@ -416,201 +395,64 @@ bool IRAM_ATTR flagStateMachineTick(void *timerNo)
 
 bool IRAM_ATTR stateMachineTick()
 {
-    // Get rotary Encoder Position:
+    // Feed rotary encoder rotation to the brain as profile cycling:
     rotaryEnc.tick();
     static long rotEnc_lastPosition = 0;
     long rotEnc_position = rotaryEnc.getPosition();
     if (rotEnc_position != rotEnc_lastPosition)
     {
-        if (rotEnc_position > rotEnc_lastPosition)
-            flagREright = true;
-        else if (rotEnc_position < rotEnc_lastPosition)
-            flagREleft = true;
-        rotEnc_lastPosition = rotEnc_position;
+        portalGun.cycleProfile(rotEnc_position - rotEnc_lastPosition);
         debugPrint("> Rotary Encoder: ");
-        debugPrint(flagREleft ? "Left " : "Right");
+        debugPrint(rotEnc_position > rotEnc_lastPosition ? "Right" : "Left ");
         debugPrint(" (");
         debugPrint(rotEnc_position);
         debugPrintln(")");
-        // TODO: Move to stateIdle() to prevent updates during other actions?
-        leds.setColorProfile(rotEnc_position);
+        rotEnc_lastPosition = rotEnc_position;
     }
 
-    switch (sm_state)
-    {
-    case IDLE:
-        stateIdle();
-        break;
-    case SHOOTING_PRIMARY:
-        stateShootingPrimary();
-        break;
-    case SHOOTING_SECONDARY:
-        stateShootingSecondary();
-        break;
-    case HOLDING_ITEM:
-        stateHoldingItem();
-        break;
-    default:
-        break;
-    }
-
-    // Reset Flags:
-    flagStateMachineTickIsDue = false;
-    flagSecondaryPressed = false;
-    flagPrimaryPressed = false;
-    flagREleft = false;
-    flagREright = false;
-    flagREpress = false;
-
-    // Read Battery:
-    readAndIndicateBattery();
-
-// Debug Interval measurement:
-#if 0
-    static long tickTimer = 0;
-    long tickLength = micros() - tickTimer;
-    tickTimer = micros();
-    debugPrint("Tick Intervall: ");
-    debugPrint(tickLength);
-    debugPrintln("us");
-#endif
-
-    return true;
-}
-
-void stateIdle()
-{
-    // Check for button press:
-    if (flagREpress)
-        sm_state = HOLDING_ITEM;
+    // Pass input to PortalGun:
+    if (flagPrimaryPressed)
+        portalGun.shootPrimary();
     else if (flagSecondaryPressed)
-        sm_state = SHOOTING_PRIMARY;
-    else if (flagPrimaryPressed)
-        sm_state = SHOOTING_SECONDARY;
+        portalGun.shootSecondary();
+    else if (flagRotEncPressed)
+        portalGun.toggleHold();
 
-// Update Flickering brightness:
-#if ENABLE_LED_FLICKERING
-    flicker.step += random(-FLICKER_STRENGTH + 1, FLICKER_STRENGTH);
-    flicker.step = constrain(flicker.step, flicker.min, flicker.max);
-    leds.currentBrightness = flicker.step / 255.0;
-#endif
+    // Advance the PortalGun state machine:
+    portalGun.tick();
 
-    // Update LED brightness:
-    CHSV currentColor = leds.getPortalColor();
-    fill_solid(leds.mainArray, LED_COUNT_MAIN, CHSV(currentColor.h, currentColor.s, currentColor.v * leds.currentBrightness));
-    // TODO: Should claws be static color? Off entirely?
-    fill_solid(leds.clawArray, LED_COUNT_CLAW, leds.getClawColor());
+    // Retrieve and display resulting color:
+    fill_solid(mainLedArray, LED_COUNT_MAIN, portalGun.getPortalColor());
+    fill_solid(clawLedArray, LED_COUNT_CLAW, portalGun.getClawColor());
+    FastLED.setBrightness(portalGun.getBrightness());
     FastLED.show();
-}
 
-void stateShootingPrimary()
-{
-    static uint16_t flashTick = 0;
-
-    if (flashTick == 0)
+    // Retrieve and play resulting sound:
+    switch (portalGun.consumeSound())
     {
+    case PortalGun::Sound::ShootPrimary:
         debugPrintln("> Shot Portal: Primary");
-
-// Play random shooting sound:
 #if ENABLE_SOUND
-        long soundToPlay = random(PRIMARY_FIRE_1, PRIMARY_FIRE_4 + 1);
-        debugPrint(">   Playing Sound: ");
-        debugPrintln(soundToPlay);
-        dfPlayer2.play(soundToPlay);
+        {
+            long soundToPlay = random(PRIMARY_FIRE_1, PRIMARY_FIRE_4 + 1);
+            debugPrint(">   Playing Sound: ");
+            debugPrintln(soundToPlay);
+            dfPlayer2.play(soundToPlay);
+        }
 #endif
-    }
-
-    if (flashTick < FLASH_TICK_DROP)
-    {
-        // Full LED Brightness (Bright Flash):
-        leds.currentBrightness = 1.0;
-        flashTick++;
-    }
-    else if (flashTick == FLASH_TICK_DROP)
-    {
-        // Drop brightness to 0:
-        leds.currentBrightness = 0.0;
-        flashTick++;
-    }
-    else if (flashTick < NUM_FLASH_TICKS)
-    {
-        // Rebuild brightness:
-        leds.currentBrightness += FLASH_REBUILD_SLOPE / 255.0;
-        flashTick++;
-    }
-    else
-    {
-        flashTick = 0;
-
-        // Return to IDLE:
-        sm_state = IDLE;
-    }
-
-    // Update LED Color:
-    leds.setPortalSlot(true);
-    CHSV currentColor = leds.getPortalColor();
-    fill_solid(leds.mainArray, LED_COUNT_MAIN, CHSV(currentColor.h, currentColor.s, currentColor.v * leds.currentBrightness));
-    // TODO: Should claws be static color? Off entirely?
-    fill_solid(leds.clawArray, LED_COUNT_CLAW, leds.getClawColor());
-    FastLED.show();
-}
-
-void stateShootingSecondary()
-{
-    // Perform Flashing:
-    static uint16_t flashTick = 0;
-    if (flashTick == 0)
-    {
+        break;
+    case PortalGun::Sound::ShootSecondary:
         debugPrintln("> Shot Portal: Secondary");
-
-// Play random shooting sound:
 #if ENABLE_SOUND
-        long soundToPlay = random(SECONDARY_FIRE_1, SECONDARY_FIRE_4 + 1);
-        debugPrint(">   Playing Sound: ");
-        debugPrintln(soundToPlay);
-        dfPlayer2.play(soundToPlay);
+        {
+            long soundToPlay = random(SECONDARY_FIRE_1, SECONDARY_FIRE_4 + 1);
+            debugPrint(">   Playing Sound: ");
+            debugPrintln(soundToPlay);
+            dfPlayer2.play(soundToPlay);
+        }
 #endif
-    }
-
-    if (flashTick < FLASH_TICK_DROP)
-    {
-        // Full LED Brightness (Bright Flash):
-        leds.currentBrightness = 1.0;
-        flashTick++;
-    }
-    else if (flashTick == FLASH_TICK_DROP)
-    {
-        // Drop brightness to 0:
-        leds.currentBrightness = 0.0;
-        flashTick++;
-    }
-    else if (flashTick < NUM_FLASH_TICKS)
-    {
-        // Rebuild brightness:
-        leds.currentBrightness += FLASH_REBUILD_SLOPE / 255.0;
-        flashTick++;
-    }
-    else
-    {
-        flashTick = 0;
-
-        // Return to IDLE:
-        sm_state = IDLE;
-    }
-
-    // Update LED Color:
-    leds.setPortalSlot(false);
-    CHSV currentColor = leds.getPortalColor();
-    fill_solid(leds.mainArray, LED_COUNT_MAIN, CHSV(currentColor.h, currentColor.s, currentColor.v * leds.currentBrightness));
-    fill_solid(leds.clawArray, LED_COUNT_CLAW, leds.getClawColor());
-    FastLED.show();
-}
-
-void stateHoldingItem()
-{
-    static bool isFirstTick = true;
-    if (isFirstTick)
-    {
+        break;
+    case PortalGun::Sound::HoldStart:
         debugPrintln("> Holding Item");
 #if ENABLE_SOUND
         dfPlayer2.play(SOUND_EFFECT::HOLD_ITEM_START);
@@ -621,34 +463,27 @@ void stateHoldingItem()
         delay(200);
         dfPlayer2.loop(SOUND_EFFECT::HOLD_ITEM_LOOP);
 #endif
-        isFirstTick = false;
-    }
-
-// TODO: Animate LEDs w/ "pulsing" lime color, copy idle flicker for main array
-// Update Flickering brightness:
-#if ENABLE_LED_FLICKERING
-    flicker.step += random(-FLICKER_STRENGTH + 1, FLICKER_STRENGTH);
-    flicker.step = constrain(flicker.step, flicker.min, flicker.max);
-    leds.currentBrightness = flicker.step / 255.0;
-#endif
-
-    // Update LED brightness:
-    CHSV currentColor = leds.getPortalColor();
-    fill_solid(leds.mainArray, LED_COUNT_MAIN, CHSV(currentColor.h, currentColor.s, currentColor.v * leds.currentBrightness));
-    // TODO: Should claws be static color? Off entirely?
-    fill_solid(leds.clawArray, LED_COUNT_CLAW, leds.getClawColor());
-    FastLED.show();
-
-    // Release when rotary encoder is pressed again:
-    if (flagREpress)
-    {
+        break;
+    case PortalGun::Sound::HoldStop:
         debugPrintln("> Released Item");
 #if ENABLE_SOUND
         dfPlayer2.play(SOUND_EFFECT::HOLD_ITEM_STOP);
 #endif
-        sm_state = IDLE;
-        isFirstTick = true;
+        break;
+    default:
+        break;
     }
+
+    // Reset Flags:
+    flagStateMachineTickIsDue = false;
+    flagSecondaryPressed = false;
+    flagPrimaryPressed = false;
+    flagRotEncPressed = false;
+
+    // Read Battery:
+    readAndIndicateBattery();
+
+    return true;
 }
 
 // Function for printing the Portal Gun Logo:
