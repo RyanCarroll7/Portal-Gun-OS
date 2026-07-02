@@ -1,0 +1,209 @@
+<!-- TODO: Reorganize form -->
+<h1>Config</h1>
+<form action="/config" style="display: flex; flex-direction: column; gap: 10px">
+    <div>
+        <label for="debug-comms">Debug Comms</label>
+        <input
+            id="debug-comms"
+            name="debugComms"
+            type="checkbox"
+        />
+    </div>
+    <div>
+        <label for="led-flickering">LED Flickering</label>
+        <input
+            id="led-flickering"
+            name="ledFlickering"
+            type="checkbox"
+            checked="true"
+        />
+    </div>
+    <div data-group="sound">
+        <h2>Sound</h2>
+        <label for="sound-enabled">Enabled</label>
+        <input
+            id="sound-enabled"
+            name="enabled"
+            type="checkbox"
+            checked="true"
+            onchange="toggleSoundSettings()"
+        />
+        <fieldset id="sound-sub-settings">
+            <div id="volume">
+                <label for="volume-input">Volume</label>
+                <input
+                    id="volume-input"
+                    name="volume"
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="10"
+                    value="20"
+                    oninput="volumeOutput.value = this.value"
+                />
+                <output name="volumeOutput" type="text" for="volume-input"
+                    >20</output
+                >%
+            </div>
+        </fieldset>
+    </div>
+    <div id="color-profiles">
+        <h2>Color Profiles</h2>
+        <div
+            id="color-profile-forms"
+            data-array="colorProfiles"
+            data-template="color-profile-template"
+        ></div>
+        <button
+            type="button"
+            onclick="addItem(document.getElementById('color-profile-forms'))"
+        >
+            Add Color Profile
+        </button>
+    </div>
+    <template id="color-profile-template">
+        <fieldset class="color-profile-form" data-item>
+            <label>Primary Color</label>
+            <input name="primary" type="color" />
+            <label>Secondary Color</label>
+            <input name="secondary" type="color" />
+            <button
+                type="button"
+                onclick="this.closest('[data-item]').remove()"
+            >
+                Remove
+            </button>
+        </fieldset>
+    </template>
+    <button type="submit">Save</button>
+</form>
+
+<script>
+    const form = document.querySelector("form");
+
+    // Read a single control's value with the right JS type.
+    function getFieldValue(element) {
+        if (element.disabled) return undefined;
+        switch (element.type) {
+            case "checkbox":
+                return element.checked;
+            case "radio":
+                return element.checked ? element.value : undefined;
+            case "number":
+            case "range":
+                return element.valueAsNumber;
+            default:
+                return element.value;
+        }
+    }
+
+    // Recursively turn a DOM subtree into a typed object. Structure is driven
+    // by data-* attributes: data-group="x" nests an object, data-array="x"
+    // maps its data-item children into an array. Anything else is a
+    // transparent layout wrapper whose fields merge into the parent scope.
+    function serialize(root) {
+        const result = {};
+        for (const child of root.children) {
+            if (child.dataset.array !== undefined) {
+                result[child.dataset.array] = [...child.children]
+                    .filter((c) => c.dataset.item !== undefined)
+                    .map(serialize);
+            } else if (child.dataset.group !== undefined) {
+                result[child.dataset.group] = serialize(child);
+            } else if (child.tagName === "INPUT") {
+                const value = getFieldValue(child);
+                if (value !== undefined) result[child.name] = value;
+            } else {
+                Object.assign(result, serialize(child));
+            }
+        }
+        return result;
+    }
+
+    // Write a single control's value, coercing to the control's type.
+    function setFieldValue(element, value) {
+        switch (element.type) {
+            case "checkbox":
+                element.checked = Boolean(value);
+                break;
+            case "radio":
+                element.checked = element.value === String(value);
+                break;
+            default:
+                element.value = value;
+        }
+        // Fire events so dependent UI (range output, sound toggle) updates.
+        element.dispatchEvent(new Event("input", { bubbles: true }));
+        element.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    // Inverse of serialize: populate a DOM subtree from a typed object,
+    // rebuilding data-array items from their template to match the data.
+    function deserialize(root, data) {
+        if (!data) return;
+        for (const child of root.children) {
+            if (child.dataset.array !== undefined) {
+                const items = data[child.dataset.array] ?? [];
+                child.replaceChildren();
+                for (const itemData of items) {
+                    deserialize(addItem(child), itemData);
+                }
+            } else if (child.dataset.group !== undefined) {
+                deserialize(child, data[child.dataset.group]);
+            } else if (child.tagName === "INPUT") {
+                if (child.name in data) setFieldValue(child, data[child.name]);
+            } else {
+                deserialize(child, data);
+            }
+        }
+    }
+
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault(); // Stop standard page reload
+
+        const data = serialize(form);
+        console.log(data);
+        const response = await fetch(form.action, {
+            method: "PUT",
+            body: JSON.stringify(data),
+            headers: {
+                "Content-Type": "application/json",
+            },
+        });
+        const result = await response.json();
+    });
+
+    function toggleSoundSettings() {
+        const soundEnabledCheckbox = document.getElementById("sound-enabled");
+        const isChecked = soundEnabledCheckbox.checked;
+        const soundSubSettings = document.getElementById("sound-sub-settings");
+        soundSubSettings.disabled = !isChecked;
+    }
+
+    // Stamp a new item into a data-array container from its data-template.
+    function addItem(container) {
+        const template = document.getElementById(container.dataset.template);
+        const item = template.content.firstElementChild.cloneNode(true);
+        container.appendChild(item);
+        return item;
+    }
+
+    // Populate the form from the saved config on load.
+    (async () => {
+        try {
+            const response = await fetch("/config");
+            deserialize(form, await response.json());
+        } catch (err) {
+            console.error("Failed to load config", err);
+            deserialize(form, {
+                debugComms: false,
+                ledFlickering: true,
+                sound: { enabled: false, volume: 50 },
+                colorProfiles: [
+                    { primary: "#ff0000", secondary: "#00ff00" },
+                    { primary: "#0000ff", secondary: "#ffff00" },
+                ],
+            });
+        }
+    })();
+</script>
