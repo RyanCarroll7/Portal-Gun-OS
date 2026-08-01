@@ -8,7 +8,10 @@
 */
 
 // Includes:
-#define ARDUINOJSON_ENABLE_COMMENTS 1
+#include "configuration.h"
+#include "portal_gun.h"
+#include "config_store.h"
+#include "config_server.h"
 
 #include <Arduino.h>
 #include <FastLED.h>
@@ -19,64 +22,20 @@
 #include <driver/adc.h>
 #include <ArduinoJson.h>
 #include <LittleFS.h>
+
 #include <vector>
-#include "configuration.h"
-#include "portal_gun.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////                                           INITIALIZATION                                           //////////
 
-// Load color profiles from onboard storage. If no valid profiles are found, use a default Blue/Orange profile
-std::vector<PortalGun::ColorProfile> loadColorProfiles()
-{
-    std::vector<PortalGun::ColorProfile> profiles;
-    LittleFS.begin();
-    File file = LittleFS.open("/color_profiles.jsonc", "r");
-    LittleFS.end();
-    if (file)
-    {
-        JsonDocument doc;
-        DeserializationError error = deserializeJson(doc, file);
-        file.close();
-        if (!error)
-        {
-            JsonArray arr = doc.as<JsonArray>();
-            profiles.reserve(arr.size());
-            for (JsonObject profile : arr)
-            {
-                PortalGun::ColorProfile colorProfile;
-                JsonArray primary = profile["primary"];
-                JsonArray secondary = profile["secondary"];
-                colorProfile.primaryColor = CRGB(primary[0], primary[1], primary[2]);
-                colorProfile.secondaryColor = CRGB(secondary[0], secondary[1], secondary[2]);
-                profiles.push_back(colorProfile);
-            }
-            debugPrint("> Loaded ");
-            debugPrint(profiles.size());
-            debugPrintln(" color profiles.");
-        }
-        else
-        {
-            debugPrintln("> Failed to parse color_profiles.jsonc");
-        }
-    }
-    else
-    {
-        debugPrintln("> Failed to open 'color_profiles.jsonc'");
-    }
+// Config Store:
+ConfigStore configStore;
 
-    if (profiles.empty())
-    {
-        // When no profiles exist, use Blue and Orange (default)
-        debugPrintln(">   No valid color profiles found, using default.");
-        PortalGun::ColorProfile defaultProfile = {CRGB(0, 149, 255), CRGB(255, 55, 0)};
-        profiles.push_back(defaultProfile);
-    }
-    return profiles;
-}
+// Config Server:
+ConfigServer configServer(configStore);
 
 // PortalGun instance drives logical state
-PortalGun portalGun(loadColorProfiles());
+PortalGun portalGun;
 
 // LED buffers:
 CRGB mainLedArray[LED_COUNT_MAIN];
@@ -145,6 +104,7 @@ volatile bool flagStateMachineTickIsDue = false;
 volatile bool flagPrimaryPressed = false;
 volatile bool flagSecondaryPressed = false;
 volatile bool flagRotEncPressed = false;
+bool configMode = false;
 
 // Timer for State Machine Tick:
 ESP32Timer timer(0);
@@ -184,13 +144,15 @@ void readAndIndicateBattery();
 
 void setup()
 {
+    // Mount File System:
+    LittleFS.begin();
+
     // Setup Serial Communication:
     setupSerial();
 
-// Setup Sound:
-#if ENABLE_SOUND
-    setupSound();
-#endif
+    // Initialize ConfigStore
+    configStore.load();
+    portalGun.setColorProfiles(configStore.get().colorProfiles);
 
     // Setup LEDs:
     setupLEDs();
@@ -200,6 +162,23 @@ void setup()
 
     // Setup State Machine Timer:
     setupSMTimer();
+
+    // Enter Config Mode if any button is held at boot, otherwise setup sound and enter normal mode:
+    if (digitalRead(PIN_BUTTON_PRIMARY) == LOW || digitalRead(PIN_BUTTON_SECONDARY) == LOW || digitalRead(PIN_ROTENC_SW) == LOW)
+    {
+        configMode = true;
+        configServer.begin();
+        fill_solid(mainLedArray, LED_COUNT_MAIN, {255, 0, 0});
+        fill_solid(clawLedArray, LED_COUNT_CLAW, {255, 0, 0});
+        FastLED.show();
+    }
+#if ENABLE_SOUND
+    else
+    {
+        // Setup Sound:
+        setupSound();
+    }
+#endif
 
     debugPrint("> Setup Complete. Starting State Machine @ ");
     debugPrint(SM_TICK_RATE / 1000);
@@ -301,26 +280,26 @@ bool setupSound()
     // Setup Sound:
     debugPrintln("> Setup Sound... ");
 
-    softSerial1.begin(9600);
+    // softSerial1.begin(9600);
     softSerial2.begin(9600);
-    dfPlayer1.begin(softSerial1);
+    // dfPlayer1.begin(softSerial1);
     dfPlayer2.begin(softSerial2);
 
     delay(1000);
 
-    dfPlayer1.volume(volume_spk1);
-    delay(200);
+    // dfPlayer1.volume(volume_spk1);
+    // delay(200);
     dfPlayer2.volume(volume_spk2);
     delay(200);
 
     // Play Idle Sound:
-    dfPlayer1.loop(SOUND_IDLE::IDLE_HUM);
+    // dfPlayer1.loop(SOUND_IDLE::IDLE_HUM);
 
     // Play Activation Sound:
     dfPlayer2.play(SOUND_EFFECT::ACTIVATION);
 
-    debugPrint(">   Player 1 Tracks: ");
-    debugPrintln(dfPlayer1.readFileCounts());
+    // debugPrint(">   Player 1 Tracks: ");
+    // debugPrintln(dfPlayer1.readFileCounts());
     debugPrint(">   Player 2 Tracks: ");
     debugPrintln(dfPlayer2.readFileCounts());
 
@@ -339,7 +318,11 @@ bool setupSound()
 void loop()
 {
     // Run State Machine:
-    if (flagStateMachineTickIsDue)
+    if (flagStateMachineTickIsDue && configMode)
+    {
+        configServer.handleClient();
+    }
+    else if (flagStateMachineTickIsDue)
     {
         stateMachineTick();
     }
@@ -441,6 +424,7 @@ bool IRAM_ATTR stateMachineTick()
         }
 #endif
         break;
+
     case PortalGun::Sound::ShootSecondary:
         debugPrintln("> Shot Portal: Secondary");
 #if ENABLE_SOUND
@@ -452,6 +436,7 @@ bool IRAM_ATTR stateMachineTick()
         }
 #endif
         break;
+
     case PortalGun::Sound::HoldStart:
         debugPrintln("> Holding Item");
 #if ENABLE_SOUND
@@ -464,12 +449,14 @@ bool IRAM_ATTR stateMachineTick()
         dfPlayer2.loop(SOUND_EFFECT::HOLD_ITEM_LOOP);
 #endif
         break;
+
     case PortalGun::Sound::HoldStop:
         debugPrintln("> Released Item");
 #if ENABLE_SOUND
         dfPlayer2.play(SOUND_EFFECT::HOLD_ITEM_STOP);
 #endif
         break;
+
     default:
         break;
     }

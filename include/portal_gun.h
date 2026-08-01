@@ -1,7 +1,7 @@
-#ifndef PORTAL_GUN_H
-#define PORTAL_GUN_H
+#pragma once
 
 #include <FastLED.h>
+
 #include <vector>
 
 class PortalGun
@@ -33,8 +33,16 @@ public:
         CRGB secondaryColor;
     };
 
-    // Creates a PortalGun instance with the given color profiles
-    explicit PortalGun(const std::vector<ColorProfile> &profiles);
+    // Creates a PortalGun instance, optionally with the given color profiles.
+    // Profiles may be supplied later via setColorProfiles() (e.g. once ConfigStore has loaded)
+    explicit PortalGun(const std::vector<ColorProfile> &profiles = {});
+
+    // Replaces the color profiles used by the state machine and resets the active profile index
+    void setColorProfiles(const std::vector<ColorProfile> &profiles)
+    {
+        colorProfiles = profiles;
+        colorProfileIndex = 0;
+    }
 
     /* Input requests, called BEFORE state machine tick(). Flags are reset after tick() */
     // Request to shoot the primary portal
@@ -95,5 +103,3 @@ private:
     bool reqToggleHold = false;
     int pendingRotate = 0;
 };
-
-#endif // PORTAL_GUN_H

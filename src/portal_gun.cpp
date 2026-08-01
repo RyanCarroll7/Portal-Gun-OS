@@ -1,14 +1,17 @@
 #include "portal_gun.h"
 
-#include <Arduino.h>
 #include "configuration.h"
+
+#include <Arduino.h>
+
+#include <vector>
 
 /* Flash-curve constants, derived from the tick rate + flash duration */
 #define NUM_FLASH_TICKS (FLASH_DURATION / (SM_TICK_RATE / 1000))
 #define FLASH_TICK_DROP (NUM_FLASH_TICKS / 2)
 #define FLASH_REBUILD_SLOPE float(((MIN_BRIGHTNESS - FLASH_DROP) / (NUM_FLASH_TICKS - FLASH_TICK_DROP)))
 
-PortalGun::PortalGun(const std::vector<ColorProfile> &profiles)
+PortalGun::PortalGun(const std::vector<ColorProfile> &profiles = {})
     : colorProfiles(profiles),
       currentBrightness(MAX_BRIGHTNESS / 255.0f),
       flickerStep((MAX_BRIGHTNESS + MIN_BRIGHTNESS) / 2)
