@@ -1,0 +1,10 @@
+{
+    "debugComms": false,
+    "ledFlickering": true,
+    "sound": { "enabled": true, "volume": 50 },
+    "colorProfiles": [
+        { "primary": "#0095ff", "secondary": "#ff3700" },
+        { "primary": "#68cdfa", "secondary": "#5000f9" },
+        { "primary": "#feee67", "secondary": "#c80000" }
+    ]
+}
