@@ -11,7 +11,7 @@
 #define FLASH_TICK_DROP (NUM_FLASH_TICKS / 2)
 #define FLASH_REBUILD_SLOPE float(((MIN_BRIGHTNESS - FLASH_DROP) / (NUM_FLASH_TICKS - FLASH_TICK_DROP)))
 
-PortalGun::PortalGun(const std::vector<ColorProfile> &profiles = {})
+PortalGun::PortalGun(const std::vector<ColorProfile> &profiles)
     : colorProfiles(profiles),
       currentBrightness(MAX_BRIGHTNESS / 255.0f),
       flickerStep((MAX_BRIGHTNESS + MIN_BRIGHTNESS) / 2)

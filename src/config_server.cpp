@@ -9,7 +9,6 @@
 
 void ConfigServer::begin()
 {
-    // Start the captive portal
     WiFi.mode(WIFI_AP);
     WiFi.softAP(ssid);
     dnsServer.start(53, "*", WiFi.softAPIP());
@@ -35,6 +34,11 @@ void ConfigServer::begin()
                 {
                     server.send(400, "text/plain", "Could not parse response to Config. Please check the structure of your JSON object");
                 } });
+
+    server.onNotFound([this]()
+                      {
+                        server.sendHeader("Location", "http://" + WiFi.softAPIP().toString() + "/", true);
+                        server.send(302, "text/plain", ""); });
 
     server.begin();
 }
