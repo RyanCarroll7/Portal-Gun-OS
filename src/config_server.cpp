@@ -1,6 +1,7 @@
 #include "config_server.h"
 
 #include "config_store.h"
+#include "configuration.h"
 
 #include <WiFi.h>
 #include <WebServer.h>
@@ -13,9 +14,8 @@ void ConfigServer::begin()
     WiFi.softAP(ssid);
     dnsServer.start(53, "*", WiFi.softAPIP());
 
-    // TODO: update logging
-    IPAddress ip = WiFi.softAPIP();
-    Serial.println(ip);
+    debugPrint("> Config Server started at ");
+    debugPrintln(WiFi.softAPIP());
 
     server.serveStatic("/", LittleFS, "/index.html");
 
@@ -24,8 +24,11 @@ void ConfigServer::begin()
 
     server.on("/config", HTTP_PUT, [this]()
               { 
-                String configData = server.arg("plain"); 
-                Serial.println("Received config data: " + configData);
+                String configData = server.arg("plain");
+
+                debugPrint("> Received config data: ");
+                debugPrintln(configData);
+
                 if (configStore.saveRaw(configData))
                 {
                     server.send(200, "application/json", configStore.readRaw());
@@ -37,6 +40,10 @@ void ConfigServer::begin()
 
     server.onNotFound([this]()
                       {
+                        debugPrint("> Redirecting request for unknown route '");
+                        debugPrint(server.uri());
+                        debugPrintln("' to '/'");
+                        
                         server.sendHeader("Location", "http://" + WiFi.softAPIP().toString() + "/", true);
                         server.send(302, "text/plain", ""); });
 
