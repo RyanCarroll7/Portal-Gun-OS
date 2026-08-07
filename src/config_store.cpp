@@ -121,13 +121,14 @@ bool ConfigStore::parse(const String &json, Config &out)
     }
 }
 
-CRGB ConfigStore::parseHexString(String hex)
+CRGB ConfigStore::parseHexString(const String &hex)
 {
+    int beginIndex = 0;
     if (hex[0] == '#')
     {
-        hex.remove(0, 1);
+        beginIndex = 1;
     }
 
-    uint32_t rgbNum = strtoul(hex.c_str(), NULL, 16);
+    uint32_t rgbNum = strtoul(hex.substring(beginIndex).c_str(), NULL, 16);
     return CRGB(rgbNum);
 }

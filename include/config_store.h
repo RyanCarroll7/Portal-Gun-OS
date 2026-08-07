@@ -35,5 +35,5 @@ private:
     static constexpr const char *configPath = "/config.json";
     Config config;
     static bool parse(const String &json, Config &out);
-    static CRGB parseHexString(String hex);
+    static CRGB parseHexString(const String &hex);
 };
