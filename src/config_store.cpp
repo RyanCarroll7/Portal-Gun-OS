@@ -44,7 +44,7 @@ String ConfigStore::readRaw() const
         debugPrint("> Failed to open '");
         debugPrint(configPath);
         debugPrintln("'");
-        return emptyString;
+        return serialize(getDefaultConfig());
     }
 
     String json = file.readString();
@@ -99,9 +99,30 @@ const ConfigStore::Config &ConfigStore::getDefaultConfig()
     return defaultConfig;
 }
 
+String ConfigStore::serialize(const Config &config)
+{
+    // TODO: Update once Config is updated
+    JsonDocument doc;
+    doc["debugComms"] = config.debugComms;
+    doc["ledFlickering"] = config.ledFlickering;
+    doc["sound"]["enabled"] = config.soundEnabled;
+    doc["sound"]["volume"] = config.volume;
+
+    JsonArray arr = doc.createNestedArray("colorProfiles");
+    for (const PortalGun::ColorProfile &profile : config.colorProfiles)
+    {
+        JsonObject profileObj = arr.createNestedObject();
+        profileObj["primary"] = String(profile.primaryColor.r, HEX) + String(profile.primaryColor.g, HEX) + String(profile.primaryColor.b, HEX);
+        profileObj["secondary"] = String(profile.secondaryColor.r, HEX) + String(profile.secondaryColor.g, HEX) + String(profile.secondaryColor.b, HEX);
+    }
+
+    String json;
+    serializeJson(doc, json);
+    return json;
+}
+
 bool ConfigStore::parse(const String &json, Config &out)
 {
-    // TODO: Accept partial body, populate with current values
     // TODO: Update once Config is updated
     Config defaultConfig = getDefaultConfig();
     JsonDocument doc;
@@ -111,7 +132,7 @@ bool ConfigStore::parse(const String &json, Config &out)
         out.debugComms = doc["debugComms"] | defaultConfig.debugComms;
         out.ledFlickering = doc["ledFlickering"] | defaultConfig.ledFlickering;
         out.soundEnabled = doc["sound"]["enabled"] | defaultConfig.soundEnabled;
-        out.volume = doc["sound"]["volume"] | defaultConfig.volume;
+        out.volume = doc["sound"]["volume"] | defaultConfig.volume; 
 
         JsonArray arr = doc["colorProfiles"];
         out.colorProfiles.clear();

@@ -36,6 +36,7 @@ private:
     Config config;
 
     static const Config &getDefaultConfig();
+    static String serialize(const Config &config);
     static bool parse(const String &json, Config &out);
     static CRGB parseHexString(const String &hex);
 };
