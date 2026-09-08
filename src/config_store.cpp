@@ -9,9 +9,13 @@
 
 #include <vector>
 
+bool ConfigStore::loaded = false;
+ConfigStore::Config ConfigStore::config;
+
 /* Normal Mode */
 bool ConfigStore::load()
 {
+    loaded = true;
     File file = LittleFS.open(configPath);
     if (!file)
     {
@@ -35,8 +39,15 @@ bool ConfigStore::load()
     return result;
 }
 
+const ConfigStore::Config &ConfigStore::get()
+{
+    if (!loaded)
+        throw "ConfigStore::get() called before load()";
+    return config;
+}
+
 /* Config Mode */
-String ConfigStore::readRaw() const
+String ConfigStore::readRaw()
 {
     File file = LittleFS.open(configPath);
     if (!file)
@@ -52,7 +63,7 @@ String ConfigStore::readRaw() const
     return json;
 }
 
-bool ConfigStore::saveRaw(const String &json) const
+bool ConfigStore::saveRaw(const String &json)
 {
     Config temp;
     if (!parse(json, temp))
@@ -108,10 +119,10 @@ String ConfigStore::serialize(const Config &config)
     doc["sound"]["enabled"] = config.soundEnabled;
     doc["sound"]["volume"] = config.volume;
 
-    JsonArray arr = doc.createNestedArray("colorProfiles");
+    JsonArray arr = doc["colorProfiles"].to<JsonArray>();
     for (const PortalGun::ColorProfile &profile : config.colorProfiles)
     {
-        JsonObject profileObj = arr.createNestedObject();
+        JsonObject profileObj = arr.add<JsonObject>();
         profileObj["primary"] = String(profile.primaryColor.r, HEX) + String(profile.primaryColor.g, HEX) + String(profile.primaryColor.b, HEX);
         profileObj["secondary"] = String(profile.secondaryColor.r, HEX) + String(profile.secondaryColor.g, HEX) + String(profile.secondaryColor.b, HEX);
     }
@@ -132,7 +143,7 @@ bool ConfigStore::parse(const String &json, Config &out)
         out.debugComms = doc["debugComms"] | defaultConfig.debugComms;
         out.ledFlickering = doc["ledFlickering"] | defaultConfig.ledFlickering;
         out.soundEnabled = doc["sound"]["enabled"] | defaultConfig.soundEnabled;
-        out.volume = doc["sound"]["volume"] | defaultConfig.volume; 
+        out.volume = doc["sound"]["volume"] | defaultConfig.volume;
 
         JsonArray arr = doc["colorProfiles"];
         out.colorProfiles.clear();
@@ -144,7 +155,7 @@ bool ConfigStore::parse(const String &json, Config &out)
             colorProfile.secondaryColor = parseHexString(profile["secondary"]);
             out.colorProfiles.push_back(colorProfile);
         }
-        
+
         return true;
     }
     else

@@ -28,12 +28,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////                                           INITIALIZATION                                           //////////
 
-// Config Store:
-ConfigStore configStore;
-
-// Config Server:
-ConfigServer configServer(configStore);
-
 // PortalGun instance drives logical state
 PortalGun portalGun;
 
@@ -151,8 +145,8 @@ void setup()
     setupSerial();
 
     // Initialize ConfigStore
-    configStore.load();
-    portalGun.setColorProfiles(configStore.get().colorProfiles);
+    ConfigStore::load();
+    portalGun.setColorProfiles(ConfigStore::get().colorProfiles);
 
     // Setup LEDs:
     setupLEDs();
@@ -167,7 +161,7 @@ void setup()
     if (digitalRead(PIN_BUTTON_PRIMARY) == LOW || digitalRead(PIN_BUTTON_SECONDARY) == LOW || digitalRead(PIN_ROTENC_SW) == LOW)
     {
         configMode = true;
-        configServer.begin();
+        ConfigServer::begin();
         fill_solid(mainLedArray, LED_COUNT_MAIN, {255, 0, 0});
         fill_solid(clawLedArray, LED_COUNT_CLAW, {255, 0, 0});
         FastLED.show();
@@ -320,7 +314,7 @@ void loop()
     // Run State Machine:
     if (flagStateMachineTickIsDue && configMode)
     {
-        configServer.handleClient();
+        ConfigServer::handleClient();
     }
     else if (flagStateMachineTickIsDue)
     {

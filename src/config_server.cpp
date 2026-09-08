@@ -8,6 +8,9 @@
 #include <DNSServer.h>
 #include <LittleFS.h>
 
+WebServer ConfigServer::server;
+DNSServer ConfigServer::dnsServer;
+
 void ConfigServer::begin()
 {
     WiFi.mode(WIFI_AP);
@@ -19,33 +22,11 @@ void ConfigServer::begin()
 
     server.serveStatic("/", LittleFS, "/index.html");
 
-    server.on("/config", HTTP_GET, [this]()
-              { server.send(200, "application/json", configStore.readRaw()); });
+    server.on("/config", HTTP_GET, handleConfigGet);
 
-    server.on("/config", HTTP_PUT, [this]()
-              { 
-                String configData = server.arg("plain");
+    server.on("/config", HTTP_PUT, handleConfigPut);
 
-                debugPrint("> Received config data: ");
-                debugPrintln(configData);
-
-                if (configStore.saveRaw(configData))
-                {
-                    server.send(200, "application/json", configStore.readRaw());
-                } 
-                else 
-                {
-                    server.send(400, "text/plain", "Could not parse response to Config. Please check the structure of your JSON object");
-                } });
-
-    server.onNotFound([this]()
-                      {
-                        debugPrint("> Redirecting request for unknown route '");
-                        debugPrint(server.uri());
-                        debugPrintln("' to '/'");
-                        
-                        server.sendHeader("Location", "http://" + WiFi.softAPIP().toString() + "/", true);
-                        server.send(302, "text/plain", ""); });
+    server.onNotFound(handleNotFound);
 
     server.begin();
 }
@@ -54,4 +35,36 @@ void ConfigServer::handleClient()
 {
     dnsServer.processNextRequest();
     server.handleClient();
+}
+
+void ConfigServer::handleConfigGet()
+{
+    server.send(200, "application/json", ConfigStore::readRaw());
+}
+
+void ConfigServer::handleConfigPut()
+{
+    String configData = server.arg("plain");
+
+    debugPrint("> Received config data: ");
+    debugPrintln(configData);
+
+    if (ConfigStore::saveRaw(configData))
+    {
+        server.send(200, "application/json", ConfigStore::readRaw());
+    } 
+    else 
+    {
+        server.send(400, "text/plain", "Could not parse response to Config. Please check the structure of your JSON object");
+    }
+}
+
+void ConfigServer::handleNotFound()
+{
+    debugPrint("> Redirecting request for unknown route '");
+    debugPrint(server.uri());
+    debugPrintln("' to '/'");
+    
+    server.sendHeader("Location", "http://" + WiFi.softAPIP().toString() + "/", true);
+    server.send(302, "text/plain", "");
 }

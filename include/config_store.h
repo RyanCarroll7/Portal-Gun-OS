@@ -17,23 +17,27 @@ public:
         std::vector<PortalGun::ColorProfile> colorProfiles;
     };
 
+    ConfigStore() = delete;
+
     /* Normal Mode */
     // Load the file into a Config struct. On failure, returns false and loads a default Config
-    bool load();
+    static bool load();
 
-    // Get the Config struct managed by ConfigStore
-    const Config &get() const { return config; }
+    // Get the Config struct managed by ConfigStore. If load() has not been called yet, throws an exception.
+    // Otherwise, returns the loaded Config (default Config if load() failed).
+    static const Config &get();
 
     /* Config Mode */
     // Gets the raw contents of the config file
-    String readRaw() const;
+    static String readRaw();
 
     // Validates and saves raw JSON string to the config file
-    bool saveRaw(const String &json) const;
+    static bool saveRaw(const String &json);
 
 private:
     static constexpr const char *configPath = "/config.json";
-    Config config;
+    static Config config;
+    static bool loaded;
 
     static const Config &getDefaultConfig();
     static String serialize(const Config &config);

@@ -13,16 +13,19 @@ class ConfigServer
 public:
     static constexpr const char* ssid = "Portal Gun Config";
 
-    ConfigServer(const ConfigStore &configStore) : configStore(configStore) {}
+    ConfigServer() = delete;
 
     // Opens the server to incoming connections
-    void begin();
+    static void begin();
 
     // Handles the next request. Call during SM tick
-    void handleClient();
+    static void handleClient();
 
 private:
-    WebServer server;
-    DNSServer dnsServer;
-    const ConfigStore &configStore;
+    static WebServer server;
+    static DNSServer dnsServer;
+
+    static void handleConfigGet();
+    static void handleConfigPut();
+    static void handleNotFound();
 };
