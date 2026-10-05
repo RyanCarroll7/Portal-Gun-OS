@@ -8,6 +8,7 @@
 #include <DNSServer.h>
 #include <LittleFS.h>
 
+// Static class that runs a web server for configuration of the Portal Gun
 class ConfigServer
 {
 public:

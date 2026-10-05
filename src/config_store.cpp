@@ -99,8 +99,7 @@ const ConfigStore::Config &ConfigStore::getDefaultConfig()
     static const Config defaultConfig = {
         .debugComms = false,
         .ledFlickering = true,
-        .soundEnabled = true,
-        .volume = 50,
+        .volume = 15,
         .colorProfiles = {
             PortalGun::ColorProfile{CRGB(0, 149, 255), CRGB(255, 55, 0)},
             PortalGun::ColorProfile{CRGB(104, 205, 250), CRGB(80, 0, 249)},
@@ -116,8 +115,7 @@ String ConfigStore::serialize(const Config &config)
     JsonDocument doc;
     doc["debugComms"] = config.debugComms;
     doc["ledFlickering"] = config.ledFlickering;
-    doc["sound"]["enabled"] = config.soundEnabled;
-    doc["sound"]["volume"] = config.volume;
+    doc["volume"] = config.volume;
 
     JsonArray arr = doc["colorProfiles"].to<JsonArray>();
     for (const PortalGun::ColorProfile &profile : config.colorProfiles)
@@ -142,8 +140,7 @@ bool ConfigStore::parse(const String &json, Config &out)
     {
         out.debugComms = doc["debugComms"] | defaultConfig.debugComms;
         out.ledFlickering = doc["ledFlickering"] | defaultConfig.ledFlickering;
-        out.soundEnabled = doc["sound"]["enabled"] | defaultConfig.soundEnabled;
-        out.volume = doc["sound"]["volume"] | defaultConfig.volume;
+        out.volume = min(doc["volume"] | defaultConfig.volume, (uint8_t)30);
 
         JsonArray arr = doc["colorProfiles"];
         out.colorProfiles.clear();

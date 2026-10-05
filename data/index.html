@@ -21,35 +21,22 @@
                     type="checkbox"
                 />
             </div>
-            <div data-group="sound">
-                <h2>Sound</h2>
-                <label for="sound-enabled">Enabled</label>
+            <div id="volume">
+                <label for="volume-input">Volume</label>
                 <input
-                    id="sound-enabled"
-                    name="enabled"
-                    type="checkbox"
-                    onchange="toggleSoundSettings()"
+                    id="volume-input"
+                    name="volume"
+                    type="range"
+                    min="0"
+                    max="30"
+                    step="1"
+                    oninput="volumeOutput.value = this.value"
                 />
-                <fieldset id="sound-sub-settings">
-                    <div id="volume">
-                        <label for="volume-input">Volume</label>
-                        <input
-                            id="volume-input"
-                            name="volume"
-                            type="range"
-                            min="0"
-                            max="100"
-                            step="10"
-                            oninput="volumeOutput.value = this.value"
-                        />
-                        <output
-                            name="volumeOutput"
-                            type="text"
-                            for="volume-input"
-                        ></output
-                        >%
-                    </div>
-                </fieldset>
+                <output
+                    name="volumeOutput"
+                    type="text"
+                    for="volume-input"
+                ></output>
             </div>
             <div id="color-profiles">
                 <h2>Color Profiles</h2>
@@ -104,7 +91,7 @@
         <script>
             const form = document.querySelector("form");
 
-            // Read a single control's value with the right JS type.
+            // Read a single control's value with the right JS type
             function getFieldValue(element) {
                 if (element.disabled) return undefined;
                 switch (element.type) {
@@ -123,7 +110,7 @@
             // Recursively turn a DOM subtree into a typed object. Structure is driven
             // by data-* attributes: data-group="x" nests an object, data-array="x"
             // maps its data-item children into an array. Anything else is a
-            // transparent layout wrapper whose fields merge into the parent scope.
+            // transparent layout wrapper whose fields merge into the parent scope
             function serialize(root) {
                 const result = {};
                 for (const child of root.children) {
@@ -143,7 +130,7 @@
                 return result;
             }
 
-            // Write a single control's value, coercing to the control's type.
+            // Write a single control's value, coercing to the control's type
             function setFieldValue(element, value) {
                 switch (element.type) {
                     case "checkbox":
@@ -155,13 +142,13 @@
                     default:
                         element.value = value;
                 }
-                // Fire events so dependent UI (range output, sound toggle) updates.
+                // Fire events so dependent UI updates
                 element.dispatchEvent(new Event("input", { bubbles: true }));
                 element.dispatchEvent(new Event("change", { bubbles: true }));
             }
 
             // Inverse of serialize: populate a DOM subtree from a typed object,
-            // rebuilding data-array items from their template to match the data.
+            // rebuilding data-array items from their template to match the data
             function deserialize(root, data) {
                 if (!data) return;
                 for (const child of root.children) {
@@ -182,6 +169,28 @@
                 }
             }
 
+            // Stamp a new item into a data-array container from its data-template
+            function addItem(container) {
+                const template = document.getElementById(
+                    container.dataset.template,
+                );
+                const item = template.content.firstElementChild.cloneNode(true);
+                container.appendChild(item);
+                return item;
+            }
+
+            // Show a temporary toast message in the top-right corner of the page
+            function showToast(message, success) {
+                const toastOverlay = document.getElementById("toast-overlay");
+                toastOverlay.hidden = false;
+                toastOverlay.textContent = message;
+                toastOverlay.style.borderColor = success ? "green" : "red";
+                setTimeout(() => {
+                    toastOverlay.hidden = true;
+                }, 3000);
+            }
+
+            // Override default form submission to send JSON via PUT and update the form with the response
             form.addEventListener("submit", async (event) => {
                 event.preventDefault(); // Stop standard page reload
 
@@ -206,37 +215,7 @@
                 deserialize(form, result);
             });
 
-            function toggleSoundSettings() {
-                const soundEnabledCheckbox =
-                    document.getElementById("sound-enabled");
-                const isChecked = soundEnabledCheckbox.checked;
-                const soundSubSettings =
-                    document.getElementById("sound-sub-settings");
-                soundSubSettings.disabled = !isChecked;
-            }
-
-            // Stamp a new item into a data-array container from its data-template.
-            function addItem(container) {
-                const template = document.getElementById(
-                    container.dataset.template,
-                );
-                const item = template.content.firstElementChild.cloneNode(true);
-                container.appendChild(item);
-                return item;
-            }
-
-            // Show a temporary toast message in the top-right corner of the page.
-            function showToast(message, success) {
-                const toastOverlay = document.getElementById("toast-overlay");
-                toastOverlay.hidden = false;
-                toastOverlay.textContent = message;
-                toastOverlay.style.borderColor = success ? "green" : "red";
-                setTimeout(() => {
-                    toastOverlay.hidden = true;
-                }, 3000);
-            }
-
-            // Populate the form from the saved config on load.
+            // Populate the form from the saved config on load
             (async () => {
                 try {
                     const response = await fetch("/config");
@@ -245,7 +224,7 @@
                     deserialize(form, {
                         debugComms: false,
                         ledFlickering: true,
-                        sound: { enabled: true, volume: 50 },
+                        volume: 15,
                         colorProfiles: [
                             { primary: "#0095ff", secondary: "#ff3700" },
                             { primary: "#68cdfa", secondary: "#5000f9" },

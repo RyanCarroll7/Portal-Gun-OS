@@ -4,6 +4,7 @@
 
 #include <vector>
 
+// Static class that manages the Portal Gun configuration file
 class ConfigStore
 {
 public:
@@ -12,7 +13,6 @@ public:
         // TODO: add more options
         bool debugComms;
         bool ledFlickering;
-        bool soundEnabled;
         uint8_t volume;
         std::vector<PortalGun::ColorProfile> colorProfiles;
     };

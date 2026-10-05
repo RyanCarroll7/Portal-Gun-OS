@@ -4,13 +4,11 @@
 //////////                                            Feature Toggles                                         //////////
 #define ENABLE_DEBUG_COMMS    1  // Enable debug communication via USB with Arduino IDE (Slows down Everything. Not needed for normal operation)
 #define ENABLE_LED_FLICKERING 1  // Enable LED Flickering (Brownian Motion)
-#define ENABLE_SOUND          1  // Enable Sound. Disable this if you are not using any speakers.
+#define ENABLE_SOUND_IDLE     0  // Enable Idle Sound. Disable this if you are not using the idle sound speaker
+#define ENABLE_SOUND_EFFECTS  1  // Enable Sound Effects. Disable this if you are not using the sound effect speaker
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////                                           General Settings                                         //////////
-
-#define VOLUME_PLAYER1  20  // Volume for DFPlayer1 (Idle-Hum)
-#define VOLUME_PLAYER2  20  // Volume for DFPlayer2 (Sound Effects)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////                                            LED Settings                                            //////////
@@ -40,10 +38,10 @@
 #define PIN_ROTENC_SW           19   // Rotary Encoder Switch
 
 // Pins connected to Sound cards (DFPlayer Mini):
-#define PIN_SPEAKER1_RX 14   // RX Pin for DFplayer1 (Idle-Hum)
-#define PIN_SPEAKER1_TX 16   // TX Pin for DFplayer1 (Idle-Hum)
-#define PIN_SPEAKER2_RX 26   // RX Pin for DFplayer2 (Sound Effects)
-#define PIN_SPEAKER2_TX 27   // TX Pin for DFplayer2 (Sound Effects)
+#define PIN_DFPLAYER_IDLE_RX 14   // RX Pin for DFPlayerIdle
+#define PIN_DFPLAYER_IDLE_TX 16   // TX Pin for DFPlayerIdle
+#define PIN_DFPLAYER_EFFECTS_RX 26   // RX Pin for DFPlayerEffects
+#define PIN_DFPLAYER_EFFECTS_TX 27   // TX Pin for DFPlayerEffects
 
 // Pins connected to Batteries:
 #define PIN_ANALOG_BAT1 36   // Analog Pin reading the battery voltage (1)

@@ -36,14 +36,10 @@ CRGB mainLedArray[LED_COUNT_MAIN];
 CRGB clawLedArray[LED_COUNT_CLAW];
 
 // Sound devices and data:
-#if ENABLE_SOUND
-SoftwareSerial softSerial1(PIN_SPEAKER1_RX, PIN_SPEAKER1_TX);
-SoftwareSerial softSerial2(PIN_SPEAKER2_RX, PIN_SPEAKER2_TX);
-DFRobotDFPlayerMini dfPlayer1; // Idle-Hum      (5W)
-DFRobotDFPlayerMini dfPlayer2; // Sound-Effects (3W)
-uint8_t volume_spk1 = VOLUME_PLAYER1;
-uint8_t volume_spk2 = VOLUME_PLAYER2;
-#endif
+SoftwareSerial softSerialIdlePlayer(PIN_DFPLAYER_IDLE_RX, PIN_DFPLAYER_IDLE_TX);
+SoftwareSerial softSerialEffectPlayer(PIN_DFPLAYER_EFFECTS_RX, PIN_DFPLAYER_EFFECTS_TX);
+DFRobotDFPlayerMini dfPlayerIdle;    // Idle-Hum      (5W)
+DFRobotDFPlayerMini dfPlayerEffects; // Sound-Effects (3W)
 
 // Soundfiles for Speaker 1
 enum SOUND_IDLE
@@ -166,13 +162,11 @@ void setup()
         fill_solid(clawLedArray, LED_COUNT_CLAW, {255, 0, 0});
         FastLED.show();
     }
-#if ENABLE_SOUND
     else
     {
         // Setup Sound:
         setupSound();
     }
-#endif
 
     debugPrint("> Setup Complete. Starting State Machine @ ");
     debugPrint(SM_TICK_RATE / 1000);
@@ -268,40 +262,61 @@ bool setupSMTimer()
     return true;
 }
 
-#if ENABLE_SOUND
 bool setupSound()
 {
+#if ENABLE_SOUND_IDLE || ENABLE_SOUND_EFFECTS
     // Setup Sound:
     debugPrintln("> Setup Sound... ");
 
-    // softSerial1.begin(9600);
-    softSerial2.begin(9600);
-    // dfPlayer1.begin(softSerial1);
-    dfPlayer2.begin(softSerial2);
+#if ENABLE_SOUND_IDLE
+    debugPrintln(">   Preparing DFPlayerIdle...");
+    softSerialIdlePlayer.begin(9600);
+    dfPlayerIdle.begin(softSerialIdlePlayer);
+    debugPrintln(">   Done.");
+#endif
 
+#if ENABLE_SOUND_EFFECTS
+    debugPrintln(">   Preparing DFPlayerEffects...");
+    softSerialEffectPlayer.begin(9600);
+    dfPlayerEffects.begin(softSerialEffectPlayer);
+    debugPrintln(">   Done.");
+#endif
+
+    // Set Volume:
+    uint8_t volume = ConfigStore::get().volume;
+    debugPrint(">   Setting Volume to ");
+    debugPrintln(volume);
     delay(1000);
 
-    // dfPlayer1.volume(volume_spk1);
-    // delay(200);
-    dfPlayer2.volume(volume_spk2);
-    delay(200);
-
+#if ENABLE_SOUND_IDLE
+    debugPrintln(">   Starting idle sound loop...");
     // Play Idle Sound:
-    // dfPlayer1.loop(SOUND_IDLE::IDLE_HUM);
+    dfPlayerIdle.volume(volume);
+    delay(200);
+    dfPlayerIdle.play(SOUND_IDLE::IDLE_HUM);
+    delay(200);
+    dfPlayerIdle.loop(SOUND_IDLE::IDLE_HUM);
+    debugPrintln(">   Done.");
+    debugPrint(">   DFPlayerIdle Tracks: ");
+    debugPrintln(dfPlayerIdle.readFileCounts());
+#endif
 
+#if ENABLE_SOUND_EFFECTS
     // Play Activation Sound:
-    dfPlayer2.play(SOUND_EFFECT::ACTIVATION);
-
-    // debugPrint(">   Player 1 Tracks: ");
-    // debugPrintln(dfPlayer1.readFileCounts());
-    debugPrint(">   Player 2 Tracks: ");
-    debugPrintln(dfPlayer2.readFileCounts());
+    debugPrintln(">   Playing activation sound...");
+    dfPlayerEffects.volume(volume);
+    delay(200);
+    dfPlayerEffects.play(SOUND_EFFECT::ACTIVATION);
+    debugPrintln(">   Done.");
+    debugPrint(">   DFPlayerEffects Tracks: ");
+    debugPrintln(dfPlayerEffects.readFileCounts());
+#endif
 
     debugPrintln("> Done.");
+#endif
 
     return true;
 }
-#endif
 
 //////////                                                SETUP                                               //////////
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -409,45 +424,46 @@ bool IRAM_ATTR stateMachineTick()
     {
     case PortalGun::Sound::ShootPrimary:
         debugPrintln("> Shot Portal: Primary");
-#if ENABLE_SOUND
+#if ENABLE_SOUND_EFFECTS
         {
             long soundToPlay = random(PRIMARY_FIRE_1, PRIMARY_FIRE_4 + 1);
             debugPrint(">   Playing Sound: ");
             debugPrintln(soundToPlay);
-            dfPlayer2.play(soundToPlay);
+            dfPlayerEffects.play(soundToPlay);
         }
 #endif
         break;
 
     case PortalGun::Sound::ShootSecondary:
         debugPrintln("> Shot Portal: Secondary");
-#if ENABLE_SOUND
+#if ENABLE_SOUND_EFFECTS
         {
             long soundToPlay = random(SECONDARY_FIRE_1, SECONDARY_FIRE_4 + 1);
             debugPrint(">   Playing Sound: ");
             debugPrintln(soundToPlay);
-            dfPlayer2.play(soundToPlay);
+            dfPlayerEffects.play(soundToPlay);
         }
 #endif
         break;
 
     case PortalGun::Sound::HoldStart:
         debugPrintln("> Holding Item");
-#if ENABLE_SOUND
-        dfPlayer2.play(SOUND_EFFECT::HOLD_ITEM_START);
+#if ENABLE_SOUND_EFFECTS
+        dfPlayerEffects.play(SOUND_EFFECT::HOLD_ITEM_START);
         // TODO: Adjust transition timing
+        // Wait a specified amount of time before switching from the start sound to the loop sound
         delay(550);
         // loop() alone was just playing the previous track again - this switches the track, then loops it
-        dfPlayer2.play(SOUND_EFFECT::HOLD_ITEM_LOOP);
+        dfPlayerEffects.play(SOUND_EFFECT::HOLD_ITEM_LOOP);
         delay(200);
-        dfPlayer2.loop(SOUND_EFFECT::HOLD_ITEM_LOOP);
+        dfPlayerEffects.loop(SOUND_EFFECT::HOLD_ITEM_LOOP);
 #endif
         break;
 
     case PortalGun::Sound::HoldStop:
         debugPrintln("> Released Item");
-#if ENABLE_SOUND
-        dfPlayer2.play(SOUND_EFFECT::HOLD_ITEM_STOP);
+#if ENABLE_SOUND_EFFECTS
+        dfPlayerEffects.play(SOUND_EFFECT::HOLD_ITEM_STOP);
 #endif
         break;
 
