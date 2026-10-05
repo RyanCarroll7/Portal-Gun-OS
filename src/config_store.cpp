@@ -81,7 +81,7 @@ bool ConfigStore::saveRaw(const String &json)
         return false;
     }
 
-    int result = file.println(json);
+    int result = file.println(serialize(temp));
     file.close();
     if (result == 0)
     {
@@ -121,8 +121,8 @@ String ConfigStore::serialize(const Config &config)
     for (const PortalGun::ColorProfile &profile : config.colorProfiles)
     {
         JsonObject profileObj = arr.add<JsonObject>();
-        profileObj["primary"] = String(profile.primaryColor.r, HEX) + String(profile.primaryColor.g, HEX) + String(profile.primaryColor.b, HEX);
-        profileObj["secondary"] = String(profile.secondaryColor.r, HEX) + String(profile.secondaryColor.g, HEX) + String(profile.secondaryColor.b, HEX);
+        profileObj["primary"] = serializeHexString(profile.primaryColor);
+        profileObj["secondary"] = serializeHexString(profile.secondaryColor);
     }
 
     String json;
@@ -162,6 +162,13 @@ bool ConfigStore::parse(const String &json, Config &out)
         debugPrintln("'");
         return false;
     }
+}
+
+String ConfigStore::serializeHexString(const CRGB &color)
+{
+    char hexString[8];
+    snprintf(hexString, sizeof(hexString), "#%02X%02X%02X", color.r, color.g, color.b);
+    return String(hexString);
 }
 
 CRGB ConfigStore::parseHexString(const String &hex)
