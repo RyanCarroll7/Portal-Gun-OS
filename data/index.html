@@ -55,6 +55,7 @@
                 </button>
             </div>
             <button type="submit">Save</button>
+            <button type="button" onclick="deserialize(form, defaultConfig)">Restore Defaults</button>
         </form>
 
         <div
@@ -65,6 +66,7 @@
                 position: fixed;
                 top: 20px;
                 right: 20px;
+                padding: 5px;
             "
             hidden
         ></div>
@@ -90,6 +92,16 @@
 
         <script>
             const form = document.querySelector("form");
+            let defaultConfig = {
+                debugComms: false,
+                ledFlickering: true,
+                volume: 15,
+                colorProfiles: [
+                    { primary: "#0095ff", secondary: "#ff3700" },
+                    { primary: "#68cdfa", secondary: "#5000f9" },
+                    { primary: "#feee67", secondary: "#c80000" },
+                ],
+            };
 
             // Read a single control's value with the right JS type
             function getFieldValue(element) {
@@ -211,26 +223,17 @@
                     console.error(error);
                     showToast("Failed to save config.", false);
                 }
-                const result = await response.json();
-                deserialize(form, result);
             });
 
-            // Populate the form from the saved config on load
+            // Populate the form from the saved config and the default config on load
             (async () => {
                 try {
-                    const response = await fetch("/config");
+                    let response = await fetch("/config/default");
+                    defaultConfig = await response.json();
+                    response = await fetch("/config");
                     deserialize(form, await response.json());
                 } catch {
-                    deserialize(form, {
-                        debugComms: false,
-                        ledFlickering: true,
-                        volume: 15,
-                        colorProfiles: [
-                            { primary: "#0095ff", secondary: "#ff3700" },
-                            { primary: "#68cdfa", secondary: "#5000f9" },
-                            { primary: "#feee67", secondary: "#c80000" },
-                        ],
-                    });
+                    deserialize(form, defaultConfig);
                 }
             })();
         </script>

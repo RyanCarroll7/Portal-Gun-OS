@@ -22,7 +22,7 @@ bool ConfigStore::load()
         debugPrint("> Failed to open '");
         debugPrint(configPath);
         debugPrintln("'");
-        config = getDefaultConfig();
+        config = getDefault();
         return false;
     }
 
@@ -33,7 +33,7 @@ bool ConfigStore::load()
         debugPrint("> Failed to parse '");
         debugPrint(configPath);
         debugPrintln("'");
-        config = getDefaultConfig();
+        config = getDefault();
     }
 
     return result;
@@ -54,13 +54,18 @@ String ConfigStore::readRaw()
     {
         debugPrint("> Failed to open '");
         debugPrint(configPath);
-        debugPrintln("'");
-        return serialize(getDefaultConfig());
+        debugPrintln("'; returning default config");
+        return getDefaultRaw();
     }
 
     String json = file.readString();
     file.close();
     return json;
+}
+
+String ConfigStore::getDefaultRaw()
+{
+    return serialize(getDefault());
 }
 
 bool ConfigStore::saveRaw(const String &json)
@@ -94,7 +99,7 @@ bool ConfigStore::saveRaw(const String &json)
     return true;
 }
 
-const ConfigStore::Config &ConfigStore::getDefaultConfig()
+const ConfigStore::Config &ConfigStore::getDefault()
 {
     static const Config defaultConfig = {
         .debugComms = false,
@@ -133,7 +138,7 @@ String ConfigStore::serialize(const Config &config)
 bool ConfigStore::parse(const String &json, Config &out)
 {
     // TODO: Update once Config is updated
-    Config defaultConfig = getDefaultConfig();
+    Config defaultConfig = getDefault();
     JsonDocument doc;
     DeserializationError error = deserializeJson(doc, json);
     if (!error)

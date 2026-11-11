@@ -28,5 +28,6 @@ private:
 
     static void handleConfigGet();
     static void handleConfigPut();
+    static void handleConfigGetDefault();
     static void handleNotFound();
 };

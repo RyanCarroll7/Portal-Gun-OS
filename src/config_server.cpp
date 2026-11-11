@@ -26,6 +26,8 @@ void ConfigServer::begin()
 
     server.on("/config", HTTP_PUT, handleConfigPut);
 
+    server.on("/config/default", HTTP_GET, handleConfigGetDefault);
+
     server.onNotFound(handleNotFound);
 
     server.begin();
@@ -57,6 +59,11 @@ void ConfigServer::handleConfigPut()
     {
         server.send(400, "text/plain", "Could not parse response to Config. Please check the structure of your JSON object");
     }
+}
+
+void ConfigServer::handleConfigGetDefault()
+{
+    server.send(200, "application/json", ConfigStore::getDefaultRaw());
 }
 
 void ConfigServer::handleNotFound()

@@ -31,6 +31,9 @@ public:
     // Gets the raw contents of the config file
     static String readRaw();
 
+    // Gets the default config as a serialized JSON string
+    static String getDefaultRaw();
+
     // Validates and saves raw JSON string to the config file
     static bool saveRaw(const String &json);
 
@@ -39,7 +42,7 @@ private:
     static Config config;
     static bool loaded;
 
-    static const Config &getDefaultConfig();
+    static const Config &getDefault();
     static String serialize(const Config &config);
     static bool parse(const String &json, Config &out);
     static String serializeHexString(const CRGB &color);
